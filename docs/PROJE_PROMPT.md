@@ -117,13 +117,79 @@ Düşük bütçede en ucuz trafik organiktir. Sistem reklamla birlikte organik g
 - Geliştirmede kullanılacak skill'ler: `claude-seo:seo-cluster` (kelime kümeleri), `claude-seo:seo-ecommerce`
   (ürün/pazaryeri görünürlüğü), `claude-seo:seo-geo` (AI arama), `claude-seo:seo-content` (ürün metinleri).
 
-## 8. Yol haritası
+## 7c. Sürekli öğrenme — sistem kendini sonuçlara göre günceller
 
-1. **Faz 1:** Proje iskeleti, veri modeli, mock adaptörler, kural motoru, sert sınırlar, panel.
-2. **Faz 2:** Trendyol + Hepsiburada satıcı API (gerçek satış/stok verisi).
-3. **Faz 3:** Meta (Instagram) gerçek entegrasyon — ilk canlı kanal.
-4. **Faz 4:** Google Ads, ardından TikTok/Pinterest.
-5. **Faz 5:** Yapay zekâ kreatif üretimi + otomatik A/B.
+Sistem her döngüde sonuçlardan öğrenir ve **kendi parametrelerini** günceller. Ücretsiz: LLM gerekmez, istatistik ile çalışır.
+
+| Ne öğrenir | Nasıl | Neyi değiştirir |
+|---|---|---|
+| Hangi ürün × kanal kazandırıyor | Bayesçi tahmin + **Thompson sampling** (çok kollu bandit) | Bütçe dağılımı: kazanana daha çok, belirsize az ama sıfır değil (keşif) |
+| Hangi kreatif çalışıyor | Şablon / kelime / renk / görsel tipi bazında CTR ve dönüşüm skoru | Şablon ağırlıkları; kaybeden kelime ve şablonlar emekliye ayrılır, kazananlardan yeni varyant türetilir |
+| Hangi kitle çalışıyor | Yaş, cinsiyet, şehir, ilgi alanı bazında kâr | Hedefleme ağırlıkları, yeni kitle önerileri |
+| Ne zaman satıyor | Gün × saat sipariş ve dönüşüm ısı haritası | Reklam zamanlaması ve saatlik bütçe dağılımı |
+| Özel gün etkisi | Her dönemin satış eğrisi saklanır | Gelecek dönemde bütçe artışının başlangıç günü ve artış hızı |
+| Organik taban satış | Reklamsız dönem satışlarından haftalık yeniden tahmin | Atribüsyon modeli (reklamın gerçek katkısı) |
+| Kural eşikleri | Geçmiş veri üzerinde geriye dönük test (backtest) | Durdurma eşiği, öğrenme fazı süresi, bütçe değişim adımı |
+| Kullanıcı geri bildirimi | Telegram/panelde 👍/👎 ve elle müdahaleler | Kararlara ve kreatiflere ek ağırlık |
+
+**Güvenlik kuralları:**
+- Öğrenme **sadece parametreleri** değiştirir. Sert sınırlar (bölüm 4) öğrenmeyle asla değişmez.
+- Her parametre değişikliği sınırlı adımla olur, versiyonlanır ve gerekçesiyle loglanır.
+- **Şampiyon / meydan okuyan:** Yeni parametre seti önce bütçenin küçük bir kısmında (%10–20) denenir.
+  Daha iyi sonuç verirse yayılır, kötüyse otomatik olarak önceki versiyona dönülür (rollback).
+- Sistem **kendi kodunu değiştirmez.** Haftalık "öğrenme raporu" üretir: ne öğrendi, hangi kuralların kod
+  düzeyinde değişmesini öneriyor. Kod güncellemeleri geliştirme oturumlarında yapılır.
+
+## 8. Yol haritası (tüm proje)
+
+Her faz sonunda çalışan, test edilmiş bir sürüm olur. Bir faz bitmeden sonrakine geçilmez.
+
+### Faz 1 — Temel ve güvenlik (mock verilerle)
+- .NET 10 solution: `Web` (Blazor panel), `Core` (alan modeli, kurallar), `Infrastructure` (DB, adaptörler), `Worker` (döngü), `Tests`
+- Veri modeli: Ürün, Kanal, Kampanya, ReklamSeti, Reklam, Kreatif, GünlükMetrik, Sipariş, Karar, Parametre, ParametreVersiyonu, BütçeSınırı
+- `IAdPlatform` arayüzü + `MockAdPlatform` (gerçekçi rastgele metrik üretir)
+- Kural motoru + sert sınır katmanı + karar kaydı
+- Panel: genel bakış, ürün kârlılığı, karar kaydı, sınır ayarları, acil durdurma
+- **Kabul:** Mock verilerle döngü uçtan uca çalışır; sert sınırları aşan her karar testlerde reddedilir.
+
+### Faz 2 — Pazaryeri verisi
+- Trendyol satıcı API: ürün, stok, fiyat, sipariş (`getShipmentPackagesStream`), iade
+- Hepsiburada satıcı API: ürün, stok, sipariş
+- Ürün maliyeti / net kâr girişi, pazaryeri reklam harcaması girişi (elle + Excel)
+- Organik taban satış modeli (ilk sürüm)
+- **Kabul:** Gerçek siparişler ve stoklar panelde; stok 0 olan ürün reklam adayı listesinden düşer.
+
+### Faz 3 — Meta / Instagram (ilk canlı kanal)
+- Meta Marketing API adaptörü: kampanya/set/reklam oluşturma, bütçe güncelleme, durdurma, metrik çekme
+- Instagram Graph API: organik gönderi performansı → öne çıkarılacak gönderi seçimi
+- Şablon tabanlı kreatif üretimi (metin + SkiaSharp görsel)
+- Telegram bot: günlük özet, alarm, `/durdur`
+- **Kabul:** Düşük bütçeyle canlı kampanya otomatik açılır, izlenir, kurala göre kısılır/durur.
+
+### Faz 4 — Sürekli öğrenme (bölüm 7c)
+- Thompson sampling bütçe dağıtıcı
+- Kreatif, kitle ve zaman ağırlıklarının öğrenilmesi
+- Parametre versiyonlama + şampiyon/meydan okuyan + otomatik rollback
+- Haftalık öğrenme raporu
+- **Kabul:** Simülasyonda öğrenen sistem sabit kurallı sisteme göre daha yüksek kâr üretir; kötü parametre otomatik geri alınır.
+
+### Faz 5 — Google Ads
+- Arama kampanyaları + arama terimi raporundan otomatik negatif kelime
+- Demand Gen / YouTube (video varsa)
+- SEO/GEO modülü: kelime havuzu → hem Google Ads hem ürün başlığı önerisi
+- **Kabul:** Google kanalı bandit dağıtıcıya dahil; bütçe Meta ile Google arasında otomatik kayar.
+
+### Faz 6 — Ek kanallar ve özel gün otomasyonu
+- TikTok ve Pinterest (Türkiye erişimi teyit edildiyse)
+- Özel gün takvimi: otomatik bütçe artışı/azalışı + pazaryeri reklamı için kullanıcı hatırlatmaları
+- Ücretsiz LLM bağlantısı (isteğe bağlı) ile kreatif zenginleştirme
+- **Kabul:** Bir özel gün dönemi kullanıcı müdahalesi olmadan baştan sona yönetilir.
+
+### Faz 7 — Canlıya alma ve bakım
+- Oracle Cloud Always Free kurulumu, otomatik yedekleme, sağlık kontrolü
+- GitHub Actions ile otomatik derleme + test + dağıtım
+- Gizlilik politikası sayfası (GitHub Pages)
+- **Kabul:** Sistem 7/24 çalışır, çökerse kendini yeniden başlatır, günlük yedek alınır.
 
 ## 9. Kullanıcının paralel yapacakları
 
