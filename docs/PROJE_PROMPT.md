@@ -70,15 +70,26 @@ Düşük bütçe stratejisi:
 ürün bazında, zaman penceresinde sipariş artışı ile kanal harcaması karşılaştırılır (artımlı satış / baseline modeli).
 Her ürün için kanal bazlı UTM'li link kullanılır. Bu belirsizlik karar motorunda güven aralığı olarak hesaba katılır.
 
-## 6. Teknik mimari
+## 6. Teknik mimari — SIFIR maliyet kuralı
 
-- **Tür:** Web uygulaması (masaüstü değil) — otonom döngü bulutta 7/24 çalışmalı, bilgisayar kapalıyken de.
-- **Dil:** C# / **.NET 10** (ASP.NET Core). Mevcut repo .NET; Google Ads'in resmi .NET kütüphanesi var.
-- **Arayüz:** Blazor (tek dil) — panel: kanallar, ürün kârlılığı, karar kaydı, sınır ayarları, acil durdurma.
-- **Veritabanı:** PostgreSQL + EF Core.
-- **Zamanlayıcı:** Hangfire (veri toplama saatlik, karar döngüsü günde 3–4 kez).
-- **Yapay zekâ:** Claude API — kreatif metin üretimi, karar gerekçesi, anomali yorumu. Sayısal kararlar (bütçe, durdurma) deterministik kural motorunda; LLM yalnızca önerir, sınır kontrolü koddadır.
-- **Gizli bilgiler:** API anahtarları asla kodda/repoda değil; şifreli secret store / ortam değişkeni.
+**Kural:** Reklam harcaması dışında aylık maliyet = 0 ₺. Ücretli SaaS, ücretli AI API, ücretli hosting yok.
+Her bağımlılık açık kaynak (MIT/Apache/LGPL) veya kalıcı ücretsiz katman olmalı.
+
+- **Tür:** Web uygulaması — otonom döngü 7/24 bulutta çalışır.
+- **Dil:** C# / **.NET 10** (ASP.NET Core, ücretsiz/açık kaynak). Google Ads'in resmi .NET kütüphanesi var; Meta/TikTok REST ile `HttpClient`.
+- **Arayüz:** Blazor Server — panel: kanallar, ürün kârlılığı, karar kaydı, sınır ayarları, acil durdurma.
+- **Veritabanı:** PostgreSQL + EF Core (aynı sunucuda, ücretsiz).
+- **Zamanlayıcı:** .NET `BackgroundService` / Hangfire (LGPL, ücretsiz sürüm yeterli).
+- **Hosting:** Oracle Cloud **Always Free** ARM VM (uygulama + DB tek makinede).
+  Yedek plan: GitHub Actions zamanlanmış iş (worker) + Neon/Supabase ücretsiz Postgres.
+- **Karar motoru:** Tamamen **deterministik kural motoru** — bütçe, durdurma, büyütme kararları için LLM gerekmez.
+- **Kreatif metin:** (1) Şablon + kelime havuzu ile varyasyon üretimi (ücretsiz, offline),
+  (2) geliştirme oturumlarında önceden üretilmiş metin kütüphanesi, (3) isteğe bağlı ücretsiz katmanlı LLM API —
+  LLM sağlayıcısı arayüz arkasında (`ICopyGenerator`), olmadan da sistem çalışır.
+- **Görsel:** Ürün fotoğrafları + SkiaSharp (MIT) ile şablonlu reklam görseli varyasyonları.
+- **Bildirim:** Telegram bot (ücretsiz) — günlük özet, alarm, acil durdurma komutu.
+- **Gizlilik politikası sayfası** (Meta uygulama incelemesi için): GitHub Pages (ücretsiz).
+- **Gizli bilgiler:** API anahtarları asla kodda/repoda değil; ortam değişkeni / user-secrets.
 - **Mimari ilke:** Her reklam platformu bir `IAdPlatform` adaptörü (Meta, Google, TikTok, Pinterest). Önce sahte (mock) adaptörle çalışan uçtan uca sistem, sonra gerçek API.
 
 ## 7. Otonom döngü
