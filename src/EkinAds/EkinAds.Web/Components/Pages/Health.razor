@@ -1,0 +1,57 @@
+@page "/urun-sagligi"
+@rendermode InteractiveServer
+@inject DataStore Store
+
+<PageTitle>Ürün Sağlığı</PageTitle>
+
+<h1>Ürün sağlığı</h1>
+<p class="muted">Satışı, sıralamayı veya reklamı engelleyen sorunlar. Düzelttikten sonra güncel ürün Excel'ini tekrar yükleyin.</p>
+
+@if (Store.Products.Count == 0)
+{
+    <section class="card empty"><p>Önce <a href="yukle">Veri Yükle</a> sayfasından Trendyol veya Hepsiburada ürün listesini yükleyin.</p></section>
+}
+else
+{
+    var issues = ListingHealth.Check(Store.Products.Where(p => _channel is null || p.Channel == _channel));
+    <section class="kpis">
+        <div class="card kpi"><div class="label">Aktif ürün</div><div class="val">@Store.Products.Count(p => !p.Archived && (_channel is null || p.Channel == _channel))</div></div>
+        <div class="card kpi"><div class="label">Kritik</div><div class="val neg">@issues.Count(i => i.Severity == Severity.Kritik)</div><div class="muted small">lisans/marka riski</div></div>
+        <div class="card kpi"><div class="label">Uyarı</div><div class="val">@issues.Count(i => i.Severity == Severity.Uyari)</div></div>
+        <div class="card kpi"><div class="label">Reklama uygun</div><div class="val pos">@Store.Products.Count(p => ListingHealth.IsAdEligible(p) && (_channel is null || p.Channel == _channel))</div></div>
+    </section>
+
+    <section class="card">
+        <div class="page-head">
+            <h2>Sorunlar</h2>
+            <div class="chips">
+                <button class="@(_channel is null ? "on" : "")" @onclick="() => _channel = null">Hepsi</button>
+                <button class="@(_channel == Channel.Trendyol ? "on" : "")" @onclick="() => _channel = Channel.Trendyol">Trendyol</button>
+                <button class="@(_channel == Channel.Hepsiburada ? "on" : "")" @onclick="() => _channel = Channel.Hepsiburada">Hepsiburada</button>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Önem</th><th>Kanal</th><th>Kod</th><th>Ürün</th><th>Sorun</th><th>Yapılacak</th></tr></thead>
+                <tbody>
+                    @foreach (var i in issues)
+                    {
+                        <tr>
+                            <td><span class="sev sev-@i.Severity">@SevText(i.Severity)</span></td>
+                            <td>@i.Product.Channel</td>
+                            <td class="mono">@i.Product.Code</td>
+                            <td>@i.Product.Name</td>
+                            <td>@i.Problem</td>
+                            <td>@i.Fix</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    private Channel? _channel;
+    private static string SevText(Severity s) => s switch { Severity.Kritik => "Kritik", Severity.Uyari => "Uyarı", _ => "Bilgi" };
+}

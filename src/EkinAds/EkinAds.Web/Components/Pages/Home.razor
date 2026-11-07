@@ -1,0 +1,129 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@inject DataStore Store
+@implements IDisposable
+
+<PageTitle>Büyüme Paneli</PageTitle>
+
+<div class="page-head">
+    <h1>Büyüme paneli</h1>
+    <select @bind="_monthKey" aria-label="Ay seçimi">
+        @foreach (var m in Months)
+        {
+            <option value="@m">@MonthName(m)</option>
+        }
+    </select>
+</div>
+
+@if (Store.Packages.Count == 0)
+{
+    <section class="card empty">
+        <h2>Henüz veri yok</h2>
+        <p>Trendyol satıcı panelinden <b>Gelecek Tahmini Ödemelerim</b> Excel'ini indirip
+            <a href="yukle">Veri Yükle</a> sayfasından yükleyin. Panel, gerçekleşen paket sayısını ve kârı buradan hesaplar.</p>
+    </section>
+}
+else
+{
+    var s = Summary;
+    <section class="goal card">
+        <div class="goal-row">
+            <div>
+                <div class="label">Bu ay çıkan paket</div>
+                <div class="big">@s.PackageCount <span class="muted">/ @s.Target</span></div>
+            </div>
+            <div class="goal-note">
+                @if (s.PackageCount >= s.Target)
+                {
+                    <span class="ok">Hedefe ulaşıldı 🎉</span>
+                }
+                else
+                {
+                    <span>Hedefe <b>@(s.Target - s.PackageCount)</b> paket kaldı</span>
+                }
+            </div>
+        </div>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="@s.Target" aria-valuenow="@s.PackageCount">
+            <div class="fill" style="width:@((s.TargetProgress * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+            @if (s.BreakEvenPackages is int be && be <= s.Target * 1.5)
+            {
+                <div class="marker" style="left:@(Math.Min(100, be * 100.0 / s.Target).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%" title="Başa baş"></div>
+            }
+        </div>
+        <p class="muted small">
+            @if (s.BreakEvenPackages is int b)
+            {
+                <span>Bu ayın ortalama paket kârıyla nakit sabit gideri karşılamak için <b>@b paket</b> gerekiyor (çizgi).</span>
+            }
+        </p>
+    </section>
+
+    <section class="kpis">
+        <div class="card kpi"><div class="label">Satış (KDV dahil)</div><div class="val">@Tl(s.Gross)</div></div>
+        <div class="card kpi"><div class="label">Paketlerden kalan kâr</div><div class="val">@Tl(s.Contribution)</div><div class="muted small">ort. @Tl(s.AvgContribution) / paket</div></div>
+        <div class="card kpi"><div class="label">Nakit sabit gider</div><div class="val">@Tl(s.FixedCash)</div><div class="muted small">amortisman dahil @Tl(s.FixedTotal)</div></div>
+        <div class="card kpi"><div class="label">Ay sonucu (nakit)</div><div class="val @(s.NetCash >= 0 ? "pos" : "neg")">@Tl(s.NetCash)</div></div>
+    </section>
+
+    <section class="card">
+        <h2>Paketler</h2>
+        @if (s.PackageCount == 0)
+        {
+            <p class="muted">Bu ayda paket yok.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Tarih</th><th>Kanal</th><th>Sipariş</th><th class="num">Adet</th><th class="num">Satış</th><th class="num">Kâr</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in s.Packages)
+                        {
+                            <tr>
+                                <td>@p.Date.ToString("dd.MM HH:mm")</td>
+                                <td>@p.Channel</td>
+                                <td>@p.OrderNo</td>
+                                <td class="num">@p.Units</td>
+                                <td class="num">@Tl(p.GrossInclVat)</td>
+                                <td class="num @(p.Contribution >= 0 ? "" : "neg")">@Tl(p.Contribution)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <p class="muted small">Kâr = KDV hariç satış − komisyon − kargo − hizmet bedeli − ürün maliyeti. Kargo ve hizmet bedeli hakedişte toplu geldiği için siparişlere eşit bölünür. Reklam henüz dahil değil.</p>
+    </section>
+}
+
+@code {
+    private string _monthKey = "";
+
+    private IEnumerable<string> Months =>
+        Store.Packages.Select(p => Key(p.Date)).Append(Key(DateTime.Today)).Distinct().OrderDescending();
+
+    private MonthlySummary Summary
+    {
+        get
+        {
+            var d = DateTime.ParseExact(_monthKey, "yyyy-MM", null);
+            return Summaries.ForMonth(Store.Packages, d.Year, d.Month, Store.Settings);
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        // Bu ayda veri yoksa en son verili aya aç.
+        _monthKey = Store.Packages.Any(p => Key(p.Date) == Key(DateTime.Today)) || Store.Packages.Count == 0
+            ? Key(DateTime.Today)
+            : Store.Packages.Max(p => Key(p.Date))!;
+        Store.Changed += OnChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Store.Changed -= OnChanged;
+
+    private static string Key(DateTime d) => d.ToString("yyyy-MM");
+    private static string MonthName(string key) => DateTime.ParseExact(key, "yyyy-MM", null).ToString("MMMM yyyy");
+    private static string Tl(decimal v) => v.ToString("N2") + " ₺";
+}

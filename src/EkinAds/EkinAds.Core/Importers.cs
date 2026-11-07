@@ -1,0 +1,97 @@
+using System.Globalization;
+using ClosedXML.Excel;
+
+namespace EkinAds.Core;
+
+public sealed record SettlementLine(
+    string OrderNo, DateTime OrderDate, string ProductName, string Barcode,
+    decimal CommissionRate, decimal GrossInclVat, decimal VatRate);
+
+/// <summary>Trendyol "Gelecek Tahmini Ödemelerim" Excel'i. Kesinti tutarları KDV dahil, satıcı hakedişinden düşülen haliyle.</summary>
+public sealed record TrendyolSettlement(
+    IReadOnlyList<SettlementLine> Lines, decimal CargoInclVat, decimal ServiceFeeInclVat, decimal Stopaj, string SourceFile);
+
+public sealed record MarketplaceProduct(
+    Channel Channel, string Code, string Name, string Description, decimal PriceInclVat,
+    decimal CommissionRate, string Category, int ImageCount, string ShippingDays, bool Archived, string Link);
+
+public static class Importers
+{
+    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+
+    public static TrendyolSettlement ReadTrendyolSettlement(Stream xlsx, string fileName)
+    {
+        var rows = ReadRows(xlsx, "Gelecek Ödeme Detay");
+        var lines = new List<SettlementLine>();
+        decimal cargo = 0, service = 0, stopaj = 0;
+        foreach (var r in rows)
+        {
+            var type = Get(r, "İşlem Tipi");
+            var desc = Get(r, "Ürün Adı / Açıklama");
+            var sellerNet = Dec(Get(r, "Satıcı Hakediş"));
+            if (type == "Satış")
+            {
+                lines.Add(new SettlementLine(
+                    Get(r, "Sipariş No"), Date(Get(r, "Sipariş Tarihi")), desc, Get(r, "Barkod"),
+                    Dec(Get(r, "Komisyon / Yurt Dışı Stok Destek Oranı")) / 100m,
+                    Dec(Get(r, "Toplam Tutar")), Dec(Get(r, "KDV (%)")) / 100m));
+                stopaj += -Dec(Get(r, "Stopaj"));
+            }
+            else if (type == "Kargo Kesintisi") cargo += -sellerNet;
+            else if (type == "Platform Hizmet Bedeli") service += -sellerNet;
+            else if (desc.Contains("Stopaj", StringComparison.OrdinalIgnoreCase) && lines.Count > 0 && stopaj == 0) stopaj += -sellerNet;
+        }
+        return new TrendyolSettlement(lines, cargo, service, Math.Round(stopaj, 2), fileName);
+    }
+
+    public static List<MarketplaceProduct> ReadTrendyolProducts(Stream xlsx) =>
+        ReadRows(xlsx, "Ürünler").Select(r => new MarketplaceProduct(
+            Channel.Trendyol, Get(r, "Barkod"), Get(r, "Ürün Adı"), Get(r, "Ürün Açıklaması"),
+            Dec(Get(r, "Trendyolda Satılacak Fiyat (KDV Dahil)")), Dec(Get(r, "Komisyon Oranı")) / 100m,
+            Get(r, "Kategori İsmi"), CountImages(r, 8), Get(r, "Sevkiyat Süresi"),
+            Get(r, "Durum") == "Ürün arşivlendi", Get(r, "Trendyol.com Linki"))).ToList();
+
+    public static List<MarketplaceProduct> ReadHepsiburadaProducts(Stream xlsx) =>
+        ReadRows(xlsx, "Ürün Bilgisi").Select(r => new MarketplaceProduct(
+            Channel.Hepsiburada, Get(r, "HB Ürün Kodu (SKU)"), Get(r, "Ürün Adı"), Get(r, "Ürün Açıklaması"),
+            0m, 0.09m, "", CountImages(r, 10), "", false, "")).ToList();
+
+    // ---- helpers ----
+
+    private static List<Dictionary<string, string>> ReadRows(Stream xlsx, string sheet)
+    {
+        using var wb = new XLWorkbook(xlsx);
+        var ws = wb.Worksheets.FirstOrDefault(w => w.Name == sheet)
+                 ?? throw new InvalidDataException($"Excel'de '{sheet}' sayfası bulunamadı. Doğru dosyayı mı yüklediniz?");
+        var used = ws.RangeUsed();
+        if (used is null) return [];
+        var header = used.FirstRow().Cells().Select(c => c.GetString().Trim()).ToList();
+        var result = new List<Dictionary<string, string>>();
+        foreach (var row in used.RowsUsed().Skip(1))
+        {
+            var d = new Dictionary<string, string>();
+            for (int i = 0; i < header.Count; i++)
+                if (header[i].Length > 0) d[header[i]] = row.Cell(i + 1).GetFormattedString().Trim();
+            if (d.Values.Any(v => v.Length > 0)) result.Add(d);
+        }
+        return result;
+    }
+
+    private static string Get(Dictionary<string, string> r, string key) => r.TryGetValue(key, out var v) ? v : "";
+
+    private static int CountImages(Dictionary<string, string> r, int max) =>
+        Enumerable.Range(1, max).Count(i => Get(r, $"Görsel {i}").Length > 0);
+
+    internal static decimal Dec(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return 0;
+        s = s.Replace("₺", "").Replace("TL", "").Trim();
+        // "1.179,97" (tr) veya "349.99" (invariant)
+        if (s.Contains(',') ) return decimal.Parse(s, NumberStyles.Any, Tr);
+        return decimal.Parse(s, NumberStyles.Any, CultureInfo.InvariantCulture);
+    }
+
+    private static DateTime Date(string s) =>
+        DateTime.TryParseExact(s, ["dd.MM.yyyy HH:mm", "dd.MM.yyyy"], Tr, DateTimeStyles.None, out var d) ? d
+        : DateTime.TryParse(s, Tr, DateTimeStyles.None, out d) ? d : DateTime.MinValue;
+}

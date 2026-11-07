@@ -1,0 +1,112 @@
+@page "/ayarlar"
+@rendermode InteractiveServer
+@inject DataStore Store
+
+<PageTitle>Ayarlar</PageTitle>
+
+<h1>Ayarlar</h1>
+
+<section class="card form">
+    <label>Aylık paket hedefi
+        <input type="number" min="1" @bind="_target" />
+    </label>
+    <label>Her siparişte korunacak kâr (₺)
+        <input type="number" min="0" step="1" @bind="_protected" />
+        <span class="small muted">Reklam tavanı = sipariş kârı − bu tutar</span>
+    </label>
+    <label>Set dış koli maliyeti (₺)
+        <input type="number" min="0" step="0.5" @bind="_setBox" />
+    </label>
+</section>
+
+<section class="card">
+    <h2>Ürün birim maliyetleri (KDV hariç, kargo hariç)</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Ürün</th><th class="num">Birim maliyet</th><th class="num">KDV</th><th class="num">Desi</th></tr></thead>
+            <tbody>
+                @for (int i = 0; i < _products.Count; i++)
+                {
+                    var idx = i;
+                    <tr>
+                        <td>@_products[idx].Name</td>
+                        <td class="num"><input class="cell" type="number" step="0.01" min="0" value="@_products[idx].UnitCost"
+                                               @onchange="e => _products[idx] = _products[idx] with { UnitCost = Parse(e.Value, _products[idx].UnitCost) }" /></td>
+                        <td class="num">%@((_products[idx].VatRate * 100).ToString("0"))</td>
+                        <td class="num">@_products[idx].SingleDesi</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <h2>Aylık sabit giderler</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Gider</th><th class="num">Aylık</th><th>Nakit mi?</th></tr></thead>
+            <tbody>
+                @for (int i = 0; i < _fixed.Count; i++)
+                {
+                    var idx = i;
+                    <tr>
+                        <td>@_fixed[idx].Name</td>
+                        <td class="num"><input class="cell" type="number" step="0.01" min="0" value="@_fixed[idx].Monthly"
+                                               @onchange="e => _fixed[idx] = _fixed[idx] with { Monthly = Parse(e.Value, _fixed[idx].Monthly) }" /></td>
+                        <td>@(_fixed[idx].IsCash ? "Evet" : "Hayır (amortisman)")</td>
+                    </tr>
+                }
+                <tr class="total"><td>Toplam</td><td class="num">@_fixed.Sum(f => f.Monthly).ToString("N2") ₺</td><td>nakit: @_fixed.Where(f => f.IsCash).Sum(f => f.Monthly).ToString("N2") ₺</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="actions">
+    <button class="primary" @onclick="Save">Kaydet</button>
+    @if (_saved) { <span class="pos" role="status">Kaydedildi ✓</span> }
+</div>
+
+<section class="card">
+    <h2>Kanal kuralları</h2>
+    <ul class="small">
+        <li>Trendyol: komisyon KDV dahil fiyattan kesilir; 350 ₺ altı siparişte DHL barem kargo @ChannelRules.TrendyolDhl.BaremCargoPrice.ToString("N2") ₺, üstünde desi fiyatı.</li>
+        <li>Hepsiburada: komisyon oranı KDV hariç tutar olarak; tahsilat bedeli %0,8; kargo DHL desi fiyatı.</li>
+        <li>DHL eCommerce 0–2 desi @CargoTariff.DhlEcommerce.PriceFor(2).ToString("N2") ₺, 3 desi @CargoTariff.DhlEcommerce.PriceFor(3).ToString("N2") ₺, 5 desi @CargoTariff.DhlEcommerce.PriceFor(5).ToString("N2") ₺ (13 Temmuz 2026 listesi).</li>
+    </ul>
+</section>
+
+@code {
+    private int _target;
+    private decimal _protected, _setBox;
+    private List<ProductCost> _products = [];
+    private List<FixedCost> _fixed = [];
+    private bool _saved;
+
+    protected override void OnInitialized()
+    {
+        var s = Store.Settings;
+        _target = s.MonthlyPackageTarget;
+        _protected = s.ProtectedContributionPerOrder;
+        _setBox = s.SetOuterBoxCost;
+        _products = [.. s.Products];
+        _fixed = [.. s.FixedCosts];
+    }
+
+    private void Save()
+    {
+        Store.SaveSettings(Store.Settings with
+        {
+            MonthlyPackageTarget = Math.Max(1, _target),
+            ProtectedContributionPerOrder = Math.Max(0, _protected),
+            SetOuterBoxCost = Math.Max(0, _setBox),
+            Products = [.. _products],
+            FixedCosts = [.. _fixed],
+        });
+        _saved = true;
+    }
+
+    private static decimal Parse(object? v, decimal fallback) =>
+        decimal.TryParse(v?.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d) && d >= 0 ? d : fallback;
+}

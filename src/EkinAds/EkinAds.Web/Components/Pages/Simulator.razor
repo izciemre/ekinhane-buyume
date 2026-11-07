@@ -1,0 +1,118 @@
+@page "/fiyat"
+@rendermode InteractiveServer
+@inject DataStore Store
+
+<PageTitle>Fiyat ve Set</PageTitle>
+
+<h1>Fiyat ve set hesaplayıcı</h1>
+<p class="muted">Bir siparişin size ne bıraktığını ve bir satış için reklama en fazla ne harcanabileceğini gösterir. Tüm sonuçlar KDV hariç.</p>
+
+<section class="card form">
+    <label>Kanal
+        <select @bind="ChannelValue">
+            <option value="@Channel.Trendyol">Trendyol</option>
+            <option value="@Channel.Hepsiburada">Hepsiburada</option>
+        </select>
+    </label>
+    <label>Ürün
+        <select @bind="_product">
+            @foreach (var p in Store.Settings.Products)
+            {
+                <option value="@p.Name">@p.Name</option>
+            }
+        </select>
+    </label>
+    <label>Adet (set)
+        <input type="number" min="1" max="10" @bind="_qty" />
+    </label>
+    <label>Toplam fiyat (KDV dahil)
+        <input type="number" step="0.01" min="0" @bind="_price" />
+    </label>
+    <label>Komisyon %
+        <input type="number" step="0.1" min="0" max="60" @bind="_commission" />
+    </label>
+    <label>Desi
+        <input type="number" min="0" max="10" @bind="_desi" />
+    </label>
+</section>
+
+@{
+    var b = Calc(_price);
+    var current = Calc(_qty * 349.99m);
+    var maxAd = OrderCalculator.MaxAdSpendPerOrder(b, Store.Settings);
+}
+
+<section class="kpis">
+    <div class="card kpi"><div class="label">Siparişten kalan kâr</div><div class="val @(b.Contribution >= 0 ? "pos" : "neg")">@Tl(b.Contribution)</div><div class="muted small">ürün başına @Tl(b.ContributionPerUnit)</div></div>
+    <div class="card kpi"><div class="label">Bir satış için reklam tavanı</div><div class="val">@Tl(maxAd)</div><div class="muted small">korunan kâr: @Tl(Store.Settings.ProtectedContributionPerOrder)</div></div>
+    <div class="card kpi"><div class="label">Başa baş ROAS</div><div class="val">@(b.BreakEvenRoas?.ToString("0.00") ?? "—")</div><div class="muted small">KDV hariç satış / kâr</div></div>
+    <div class="card kpi"><div class="label">Müşteriye kargo</div><div class="val">@(b.GrossInclVat >= 350 ? "Bedava" : "Ücretli")</div><div class="muted small">@(b.BaremApplied ? "barem kargo" : "desi fiyatı")</div></div>
+</section>
+
+<section class="card">
+    <h2>Döküm</h2>
+    <div class="table-wrap">
+        <table>
+            <tbody>
+                <tr><td>Satış (KDV hariç)</td><td class="num">@Tl(b.Revenue)</td></tr>
+                <tr><td>Komisyon</td><td class="num">−@Tl(b.Commission)</td></tr>
+                <tr><td>Kargo @(b.BaremApplied ? "(barem)" : $"({_desi} desi)")</td><td class="num">−@Tl(b.Cargo)</td></tr>
+                <tr><td>Hizmet bedeli</td><td class="num">−@Tl(b.ServiceFee)</td></tr>
+                @if (b.CollectionFee > 0)
+                {
+                    <tr><td>Tahsilat bedeli</td><td class="num">−@Tl(b.CollectionFee)</td></tr>
+                }
+                <tr><td>Ürün maliyeti</td><td class="num">−@Tl(b.ProductCost)</td></tr>
+                <tr class="total"><td>Kâr</td><td class="num">@Tl(b.Contribution)</td></tr>
+            </tbody>
+        </table>
+    </div>
+    @if (_qty == 1 && _product == "Porselen kupa" && _price != 349.99m)
+    {
+        var drop = OrderCalculator.MaxVolumeDropToBreakEven(current, b);
+        <p class="small">349,99 ₺'ye göre: satış adedi <b>%@((drop * 100).ToString("0"))</b>'den az düşerse bu fiyat daha çok kazandırır.</p>
+    }
+</section>
+
+<section class="card">
+    <h2>Hazır senaryolar</h2>
+    <div class="chips">
+        <button @onclick='() => Preset(1, 349.99m, 2)'>Tek kupa 349,99</button>
+        <button @onclick='() => Preset(1, 389.99m, 2)'>Tek kupa 389,99</button>
+        <button @onclick='() => Preset(1, 379.99m, 2)'>İsme özel 379,99</button>
+        <button @onclick='() => Preset(2, 629.99m, 3)'>2&#39;li set 629,99</button>
+        <button @onclick='() => Preset(3, 899.99m, 5)'>3&#39;lü set 899,99</button>
+    </div>
+</section>
+
+@code {
+    private Channel _channel = Channel.Trendyol;
+    private string _product = "Porselen kupa";
+    private int _qty = 1;
+    private decimal _price = 349.99m;
+    private decimal _commission = 21m;
+    private int _desi = 2;
+
+    private Channel ChannelValue
+    {
+        get => _channel;
+        set { _channel = value; _commission = value == Channel.Trendyol ? 21m : 9m; }
+    }
+
+    private OrderBreakdown Calc(decimal totalPrice)
+    {
+        var product = Store.Settings.Product(_product);
+        var qty = Math.Max(1, _qty);
+        return OrderCalculator.Calculate(ChannelRules.For(_channel),
+            [new OrderLine(product, totalPrice / qty, _commission / 100m, qty)], _desi, Store.Settings);
+    }
+
+    private void Preset(int qty, decimal price, int desi)
+    {
+        _product = "Porselen kupa";
+        _qty = qty; _price = price; _desi = desi;
+        _commission = _channel == Channel.Trendyol ? 21m : 9m;
+    }
+
+    private static string Tl(decimal v) => v.ToString("N2") + " ₺";
+}

@@ -1,0 +1,72 @@
+@page "/yukle"
+@rendermode InteractiveServer
+@inject DataStore Store
+
+<PageTitle>Veri Yükle</PageTitle>
+
+<h1>Veri yükle</h1>
+<p class="muted">Excel'ler sadece bu uygulamanın bilgisayarında saklanır.</p>
+
+<div class="grid2">
+    <section class="card">
+        <h2>Trendyol hakediş</h2>
+        <p class="small muted">Satıcı paneli → Finans → <b>Gelecek Tahmini Ödemelerim</b> → Excel oluştur. Paket sayısı ve gerçekleşen kâr buradan hesaplanır. Aynı siparişi tekrar yüklemek sorun değil.</p>
+        <InputFile OnChange="e => Import(e, Kind.TrendyolSettlement)" accept=".xlsx" />
+    </section>
+    <section class="card">
+        <h2>Trendyol ürün listesi</h2>
+        <p class="small muted">Ürünler → Ürün Listesi → Excel'e aktar. Ürün sağlığı kontrolü için.</p>
+        <InputFile OnChange="e => Import(e, Kind.TrendyolProducts)" accept=".xlsx" />
+    </section>
+    <section class="card">
+        <h2>Hepsiburada ürün listesi</h2>
+        <p class="small muted">Ürünler → Ürün bilgisi dışa aktar (Excel).</p>
+        <InputFile OnChange="e => Import(e, Kind.HepsiburadaProducts)" accept=".xlsx" />
+    </section>
+</div>
+
+@if (_message is not null)
+{
+    <p class="notice @(_error ? "neg" : "pos")" role="status">@_message</p>
+}
+
+@if (Store.ImportLog.Count > 0)
+{
+    <section class="card">
+        <h2>Yükleme geçmişi</h2>
+        <ul class="log">
+            @foreach (var l in Store.ImportLog.Take(20))
+            {
+                <li>@l</li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private enum Kind { TrendyolSettlement, TrendyolProducts, HepsiburadaProducts }
+    private string? _message;
+    private bool _error;
+
+    private async Task Import(InputFileChangeEventArgs e, Kind kind)
+    {
+        try
+        {
+            using var ms = new MemoryStream();
+            await e.File.OpenReadStream(maxAllowedSize: 20_000_000).CopyToAsync(ms);
+            ms.Position = 0;
+            _message = kind switch
+            {
+                Kind.TrendyolSettlement => Store.ImportTrendyolSettlement(ms, e.File.Name),
+                Kind.TrendyolProducts => Store.ImportProducts(ms, e.File.Name, Channel.Trendyol),
+                _ => Store.ImportProducts(ms, e.File.Name, Channel.Hepsiburada),
+            } + " ✓";
+            _error = false;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or FormatException)
+        {
+            _message = "Yüklenemedi: " + ex.Message;
+            _error = true;
+        }
+    }
+}

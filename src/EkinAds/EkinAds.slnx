@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="EkinAds.Core/EkinAds.Core.csproj" />
+  <Project Path="EkinAds.Tests/EkinAds.Tests.csproj" />
+  <Project Path="EkinAds.Web/EkinAds.Web.csproj" />
+</Solution>
