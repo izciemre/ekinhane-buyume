@@ -48,6 +48,24 @@ Tedarikçi kampanyasından alımda (3 Kasım: kupa 26,51, kutu 5,43) kupa başı
 | İade payı (beden vb.) | −15,00 | ⚠️ |
 | **Katkı payı** | **~180,76** | |
 
+## Hepsiburada — kupa 349,99 ₺ (KDV hariç)
+
+Kaynak: HB satıcı paneli (komisyon %9, vade 24 iş günü) ve 15 Aralık hakediş özeti (satış 1.179,97 ₺).
+Hakediş doğrulaması: komisyon 1.179,97 × %9 = 106,20 + KDV = 127,44 ✅ · tahsilat yönetim bedeli = satışın %0,8'i (9,44) ✅ · stopaj %1 ✅.
+
+| Kalem | KDV hariç |
+|---|---|
+| Satış | 291,66 |
+| Komisyon %9 | −31,50 |
+| Tahsilat yönetim bedeli (%0,8, KDV dahil varsayıldı) | −2,33 |
+| Hizmet bedeli (13,19 KDV dahil) | −10,99 |
+| Ürün maliyeti | −70,13 |
+| **Kargodan önce kalan** | **176,71** |
+| Kargo (sipariş başı) | ⚠️ bilinmiyor — 87,91 varsayılırsa katkı **~88,80** |
+
+- E-fatura harcaması: 75 ₺ (dönemsel sabit gider, sıklığı teyit edilecek).
+- Aynı kupa HB'de Trendyol'a göre ~+27 ₺ daha kârlı (komisyon %9 vs %21) → dış reklam trafiği için HB hedef sayfa adayı.
+
 ## Aylık sabit giderler (birim hesaba dahil değil)
 
 | Kalem | Aylık |
