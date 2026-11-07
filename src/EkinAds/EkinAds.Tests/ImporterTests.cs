@@ -84,3 +84,21 @@ public class ImporterTests
         Assert.Contains("Gelecek Ödeme Detay", ex.Message);
     }
 }
+
+public class DetectTests
+{
+    [Theory]
+    [InlineData("Gelecek Ödeme Detay", ExcelKind.TrendyolSettlement)]
+    [InlineData("Ürünler", ExcelKind.TrendyolProducts)]
+    [InlineData("Ürün Bilgisi", ExcelKind.HepsiburadaProducts)]
+    public void Detects_file_kind_by_sheet_name(string sheet, ExcelKind expected)
+    {
+        using var wb = new ClosedXML.Excel.XLWorkbook();
+        wb.AddWorksheet(sheet).Cell(1, 1).Value = "x";
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        ms.Position = 0;
+        Assert.Equal(expected, Importers.Detect(ms));
+        Assert.Equal(0, ms.Position);
+    }
+}

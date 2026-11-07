@@ -8,27 +8,20 @@
 <p class="muted">Veriler şu klasörde saklanır: <span class="mono">@Store.DataDirectory</span>
     <button @onclick="Store.Reload">Diğer bilgisayardaki değişiklikleri yükle</button></p>
 
-<div class="grid2">
-    <section class="card">
-        <h2>Trendyol hakediş</h2>
-        <p class="small muted">Satıcı paneli → Finans → <b>Gelecek Tahmini Ödemelerim</b> → Excel oluştur. Paket sayısı ve gerçekleşen kâr buradan hesaplanır. Aynı siparişi tekrar yüklemek sorun değil.</p>
-        <InputFile OnChange="e => Import(e, Kind.TrendyolSettlement)" accept=".xlsx" />
-    </section>
-    <section class="card">
-        <h2>Trendyol ürün listesi</h2>
-        <p class="small muted">Ürünler → Ürün Listesi → Excel'e aktar. Ürün sağlığı kontrolü için.</p>
-        <InputFile OnChange="e => Import(e, Kind.TrendyolProducts)" accept=".xlsx" />
-    </section>
-    <section class="card">
-        <h2>Hepsiburada ürün listesi</h2>
-        <p class="small muted">Ürünler → Ürün bilgisi dışa aktar (Excel).</p>
-        <InputFile OnChange="e => Import(e, Kind.HepsiburadaProducts)" accept=".xlsx" />
-    </section>
-</div>
+<section class="card">
+    <h2>Excel dosyalarını seç</h2>
+    <p class="small muted">Birden fazla dosyayı aynı anda seçebilirsiniz. Panel hangi dosya olduğunu kendisi anlar.</p>
+    <InputFile OnChange="Import" accept=".xlsx" multiple />
+    <ul class="small muted">
+        <li><b>Trendyol hakediş:</b> Finans → Gelecek Tahmini Ödemelerim → Excel oluştur (paket sayısı ve kâr). Aynı siparişi tekrar yüklemek sorun değil.</li>
+        <li><b>Trendyol ürün listesi:</b> Ürünler → Ürün Listesi → Excel'e aktar (ürün sağlığı, fiyat testi).</li>
+        <li><b>Hepsiburada ürün bilgisi:</b> Ürünler → Ürün bilgisi dışa aktar.</li>
+    </ul>
+</section>
 
-@if (_message is not null)
+@foreach (var (msg, err) in _messages)
 {
-    <p class="notice @(_error ? "neg" : "pos")" role="status">@_message</p>
+    <p class="notice @(err ? "neg" : "pos")" role="status">@msg</p>
 }
 
 @if (Store.ImportLog.Count > 0)
@@ -45,29 +38,24 @@
 }
 
 @code {
-    private enum Kind { TrendyolSettlement, TrendyolProducts, HepsiburadaProducts }
-    private string? _message;
-    private bool _error;
+    private readonly List<(string, bool)> _messages = [];
 
-    private async Task Import(InputFileChangeEventArgs e, Kind kind)
+    private async Task Import(InputFileChangeEventArgs e)
     {
-        try
+        _messages.Clear();
+        foreach (var file in e.GetMultipleFiles(10))
         {
-            using var ms = new MemoryStream();
-            await e.File.OpenReadStream(maxAllowedSize: 20_000_000).CopyToAsync(ms);
-            ms.Position = 0;
-            _message = kind switch
+            try
             {
-                Kind.TrendyolSettlement => Store.ImportTrendyolSettlement(ms, e.File.Name),
-                Kind.TrendyolProducts => Store.ImportProducts(ms, e.File.Name, Channel.Trendyol),
-                _ => Store.ImportProducts(ms, e.File.Name, Channel.Hepsiburada),
-            } + " ✓";
-            _error = false;
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or FormatException)
-        {
-            _message = "Yüklenemedi: " + ex.Message;
-            _error = true;
+                using var ms = new MemoryStream();
+                await file.OpenReadStream(maxAllowedSize: 20_000_000).CopyToAsync(ms);
+                ms.Position = 0;
+                _messages.Add((Store.ImportAny(ms, file.Name) + " ✓", false));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or FormatException)
+            {
+                _messages.Add(($"{file.Name}: yüklenemedi — {ex.Message}", true));
+            }
         }
     }
 }

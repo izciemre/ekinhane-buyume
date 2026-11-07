@@ -39,6 +39,14 @@ public sealed class DataStore
         PriceTest = Load<PriceTest>("price-test.json");
     }
 
+    /// <summary>Dosya türünü kendisi anlayıp doğru içe aktarmayı çalıştırır.</summary>
+    public string ImportAny(Stream xlsx, string fileName) => Importers.Detect(xlsx) switch
+    {
+        ExcelKind.TrendyolSettlement => ImportTrendyolSettlement(xlsx, fileName),
+        ExcelKind.TrendyolProducts => ImportProducts(xlsx, fileName, Channel.Trendyol),
+        _ => ImportProducts(xlsx, fileName, Channel.Hepsiburada),
+    };
+
     public string ImportTrendyolSettlement(Stream xlsx, string fileName)
     {
         var s = Importers.ReadTrendyolSettlement(xlsx, fileName);

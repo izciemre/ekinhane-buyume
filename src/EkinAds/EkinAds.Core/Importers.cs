@@ -15,8 +15,31 @@ public sealed record MarketplaceProduct(
     Channel Channel, string Code, string Name, string Description, decimal PriceInclVat,
     decimal CommissionRate, string Category, int ImageCount, string ShippingDays, bool Archived, string Link);
 
+public enum ExcelKind { TrendyolSettlement, TrendyolProducts, HepsiburadaProducts }
+
 public static class Importers
 {
+    /// <summary>Dosyanın hangi pazaryeri dışa aktarımı olduğunu sayfa adından anlar.</summary>
+    public static ExcelKind Detect(Stream xlsx)
+    {
+        HashSet<string> names;
+        try
+        {
+            using var wb = new XLWorkbook(xlsx);
+            names = wb.Worksheets.Select(w => w.Name).ToHashSet();
+        }
+        catch (Exception ex) when (ex is not InvalidDataException)
+        {
+            throw new InvalidDataException("Bu dosya bir Excel (.xlsx) dosyası değil veya açılamıyor.", ex);
+        }
+        if (xlsx.CanSeek) xlsx.Position = 0;
+        if (names.Contains("Gelecek Ödeme Detay")) return ExcelKind.TrendyolSettlement;
+        if (names.Contains("Ürünler")) return ExcelKind.TrendyolProducts;
+        if (names.Contains("Ürün Bilgisi")) return ExcelKind.HepsiburadaProducts;
+        throw new InvalidDataException(
+            "Bu Excel tanınmadı. Trendyol 'Gelecek Tahmini Ödemelerim', Trendyol ürün listesi veya Hepsiburada ürün bilgisi dosyası yükleyin.");
+    }
+
     private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
 
     public static TrendyolSettlement ReadTrendyolSettlement(Stream xlsx, string fileName)
