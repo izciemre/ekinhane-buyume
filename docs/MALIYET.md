@@ -45,9 +45,9 @@ Tedarikçi kampanyasından alımda (3 Kasım: kupa 26,51, kutu 5,43) kupa başı
 | Kargo TEX/PTT 0–2 desi | −77,54 | Resmi tablo ✅ (desi teyit edilecek) |
 | Platform hizmet bedeli | −10,99 | ✅ |
 | Regular tişört | −118,00 | Fatura ✅ |
-| Kâğıt (1 A4) + mürekkep + bant + poşet + fire %5 | −16,22 | ⚠️ |
+| Kâğıt (1 A4) + mürekkep + bant + poşet + fire %5 | −15,21 | ⚠️ |
 | İade payı (beden vb.) | −15,00 | ⚠️ |
-| **Katkı payı** | **~200,20** | |
+| **Katkı payı** | **~201,21** | |
 
 ## Aylık sabit giderler (birim hesaba dahil değil)
 
