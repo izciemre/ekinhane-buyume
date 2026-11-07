@@ -10,7 +10,7 @@
 EkinHane (Trendyol satıcı ID 1203572 + Hepsiburada mağazası + Instagram hesabı) için **düşük bütçeyle en yüksek net kârı** üreten,
 **tamamen otonom** çalışan bir web tabanlı reklam yönetim sistemi geliştir.
 
-- Ürünler: kişiye/temaya özel süblimasyon porselen kupa (330 ml, 349,99 ₺, net kâr ~79 ₺) ve transfer baskılı tişört.
+- Ürünler: kişiye/temaya özel süblimasyon porselen kupa (349,99 ₺, katkı payı ~61 ₺) ve transfer baskılı tişört (599,99 ₺, katkı payı ~167 ₺). Detay: `docs/MALIYET.md`.
 - Ürün doğası: **hediye** → satış özel günlere bağlı (Kasım indirimleri, Yılbaşı, 14 Şubat, 8 Mart, Anneler/Babalar Günü).
 - Tüm reklam trafiği Trendyol / Hepsiburada ürün sayfalarına gider (kendi web sitesi yok).
 
@@ -30,8 +30,8 @@ Sistem bunların harcamasını elle/Excel girişiyle alır, toplam kâr hesabın
 **Optimizasyon hedefi: ROAS değil, NET KÂR.**
 
 ```
-satış başı max reklam maliyeti = ürün net kârı (kupa: 79 ₺)
-başa baş ROAS                 = satış fiyatı / net kâr   (kupa: ~4,4)
+satış başı max reklam maliyeti = ürün katkı payı (kupa: 61 ₺, tişört: ~167 ₺)
+başa baş ROAS                 = KDV hariç satış / katkı payı   (kupa: ~4,75)
 hedef ROAS                    = kullanıcı tanımlı (varsayılan 6)
 ```
 
@@ -53,6 +53,8 @@ Düşük bütçe stratejisi:
 - Reklam metni yayından önce: yasaklı ifade + platform politikası + marka kuralı kontrolü
 - Görsel kuralı: kupada baskı sadece gövdede, kulpa baskı yok — ürünü olduğundan farklı gösteren görsel üretilmez
 - Her kararın kaydı (ne, neden, hangi veriye dayanarak) + günlük özet bildirimi
+- Tescilli marka/karakter içeren ürünlere (ör. araba markaları) reklam verilmez
+- Siyasi/sosyal mesaj içeren ürünler, platformun özel reklam kategorisi ve yetkilendirmesi olmadan reklama girmez
 
 ## 5. Toplanacak veri
 
