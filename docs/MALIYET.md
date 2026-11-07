@@ -1,53 +1,53 @@
 # EkinHane — Birim Maliyet ve Katkı Payı
 
-> Kaynak: Teknofinal alış faturaları (Ekim–Kasım 2026), Teknofinal güncel liste fiyatları,
-> Trendyol satıcı paneli (komisyon oranları) ve Trendyol hakediş raporu (3 Kasım 2026, 2 kupa siparişi).
+> Kaynak: Teknofinal alış faturaları ve güncel liste fiyatları (Ekim–Kasım 2026), Trendyol satıcı paneli
+> (komisyon oranları, ürün listesi), Trendyol hakediş raporu (3 Kasım 2026, 2 kupa siparişi),
+> Trendyol anlaşmalı kargo fiyat listesi (13 Temmuz 2026 itibarıyla, KDV hariç).
 > İşletme **KDV mükellefi** → tüm hesap **KDV hariç**. ⚠️ = tahmin, gerçek veriyle güncellenecek.
-> Son güncelleme: 8 Kasım 2026.
+> Kupa hacmi: **300 ml**. Son güncelleme: 8 Kasım 2026.
 
-## Kupa — 349,99 ₺ (KDV %20 → 291,66 ₺)
+## Kargo (Trendyol anlaşmalı, KDV hariç)
 
-| Kalem | KDV hariç | Kaynak |
-|---|---|---|
-| Satış | 291,66 | |
-| Komisyon %21 (73,50 KDV dahil) | −61,25 | Panel + hakediş ✅ |
-| Kargo (105,49 KDV dahil) | −87,91 | Hakediş, tahmini desi ✅ |
-| Platform hizmet bedeli | −10,99 | Hakediş ✅ |
-| Kupa (hediye kutulu, liste fiyatı) | −52,30 | Fatura ✅ |
-| Korunaklı kargo kutusu (60'lı paket / 60) | −10,85 | Liste fiyatı ✅ |
-| Süblimasyon kâğıdı (A4 → 3 kupa) | −0,90 | Liste fiyatı ✅ |
-| Mürekkep yenileme payı | −2,00 | ⚠️ (şu an makine setinden) |
-| Isı bandı | −0,30 | Liste fiyatı ✅ |
-| Koli bandı, etiket | −1,00 | ⚠️ |
-| Baskı firesi %5 | −2,78 | ⚠️ |
-| Kırılma payı | 0,00 | Şimdiye kadar kırılma yok ✅ |
-| **Katkı payı (reklam öncesi)** | **61,38** | |
+| Firma | 0–2 desi (350 ₺ ve üstü sipariş) |
+|---|---|
+| **TEX / PTT** | **77,54** |
+| Aras | 88,96 |
+| Sürat | 95,54 |
+| Kolay Gelsin | 96,59 |
+| DHL eCommerce | 97,99 |
+| Yurtiçi | 121,75 |
 
-**Satış başına maksimum reklam gideri: 61 ₺** · Başa baş ROAS (KDV hariç gelir): ~4,75
+- 350 ₺ altı siparişler bu tablodan değil **barem** fiyatından faturalanır (TEX/PTT 200–349,99 ₺: 70,41 ₺, 1 gün termin + zamanında kargo; kaynak: Trendyol Akademi rehberi, panelden teyit edilecek).
+- Başarısız teslimatta TEX ek ücret almaz; diğer firmalar gönderi ücretinin %25–50'si.
+- 3 Kasım siparişlerinde kesilen kargo: 87,91 ₺ (105,49 KDV dahil, tahmini) — firma/termin kontrol edilecek.
 
-Trendyol'un sipariş başına yatırdığı: 154,89 ₺ (e-ticaret stopajı %1 = 2,92 ₺ kesilir; gelir vergisine mahsup edilen ön ödemedir, gider değildir).
+## Kupa — kâr senaryoları (KDV hariç)
 
-## Tişört — 599,99 ₺ (KDV %10 → 545,45 ₺)
+Ürün maliyeti (kupa 52,30 + korunaklı kutu 10,85 + kâğıt 0,90 + mürekkep payı ~2,00 + ısı bandı 0,30 + bant/etiket ~1,00 + fire %5 ~2,78) = **70,13 ₺**. Kırılma şimdiye kadar 0.
+Komisyon %21 (KDV dahil fiyat üzerinden; komisyon KDV'si indirilir). Hizmet bedeli 10,99 ₺.
+
+| Senaryo | Satış (KDV hariç) | Komisyon | Kargo | **Katkı payı** |
+|---|---|---|---|---|
+| 349,99 ₺ — 3 Kasım gerçekleşen | 291,66 | 61,25 | 87,91 | **61,38** |
+| 349,99 ₺ — TEX barem | 291,66 | 61,25 | 70,41 | **78,88** |
+| 379,99 ₺ (isme özel) — TEX | 316,66 | 66,50 | 77,54 | **91,50** |
+| 389,99 ₺ — TEX (müşteriye kargo bedava) | 324,99 | 68,25 | 77,54 | **98,08** |
+
+**Satış başına maksimum reklam gideri = katkı payı.** Mevcut gerçekleşen: 61 ₺.
+Tedarikçi kampanyasından alımda (3 Kasım: kupa 26,51, kutu 5,43) kupa başına ~+33 ₺.
+
+## Tişört (Regular) — 599,99 ₺ (KDV %10 → 545,45 ₺)
 
 | Kalem | KDV hariç | Kaynak |
 |---|---|---|
 | Satış | 545,45 | |
 | Komisyon %21,5 (129,00 KDV dahil, komisyon KDV'si %20) | −107,50 | Panel ✅ |
-| Kargo (350 ₺ üstü → desi bazlı) | −87,91 | ⚠️ kupa ile aynı varsayıldı |
+| Kargo TEX/PTT 0–2 desi | −77,54 | Resmi tablo ✅ (desi teyit edilecek) |
 | Platform hizmet bedeli | −10,99 | ✅ |
-| Exclusive tişört (liste fiyatı) | −140,90 | ⚠️ model teyit edilecek |
-| Kâğıt (1 A4, tek yüz) + mürekkep + bant + poşet + fire %5 | −16,36 | ⚠️ |
+| Regular tişört | −118,00 | Fatura ✅ |
+| Kâğıt (1 A4) + mürekkep + bant + poşet + fire %5 | −16,22 | ⚠️ |
 | İade payı (beden vb.) | −15,00 | ⚠️ |
-| **Katkı payı (reklam öncesi)** | **~166,79** | |
-
-**Satış başına maksimum reklam gideri: ~166 ₺** (tahminler kesinleşince güncellenecek)
-
-## İyileştirme fırsatları
-
-| Fırsat | Kupa başına etki |
-|---|---|
-| Kargo barem (TEX/PTT, 1 gün termin, zamanında kargo: 70,41 ₺) | +17,50 ₺ → katkı ~79 ₺ |
-| Malzemeyi tedarikçi kampanyasında almak (3 Kasım'da kupa, kutu, tişört ~%50 indirimli) | Kupa +~33 ₺, tişört +~70 ₺ |
+| **Katkı payı** | **~200,20** | |
 
 ## Aylık sabit giderler (birim hesaba dahil değil)
 
