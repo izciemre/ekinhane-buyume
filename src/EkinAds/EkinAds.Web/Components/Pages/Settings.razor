@@ -30,7 +30,7 @@
                     var idx = i;
                     <tr>
                         <td>@_products[idx].Name</td>
-                        <td class="num"><input class="cell" type="number" step="0.01" min="0" value="@_products[idx].UnitCost"
+                        <td class="num"><input class="cell" type="number" step="0.01" min="0" value="@(_products[idx].UnitCost.ToString(System.Globalization.CultureInfo.InvariantCulture))"
                                                @onchange="e => _products[idx] = _products[idx] with { UnitCost = Parse(e.Value, _products[idx].UnitCost) }" /></td>
                         <td class="num">%@((_products[idx].VatRate * 100).ToString("0"))</td>
                         <td class="num">@_products[idx].SingleDesi</td>
@@ -52,7 +52,7 @@
                     var idx = i;
                     <tr>
                         <td>@_fixed[idx].Name</td>
-                        <td class="num"><input class="cell" type="number" step="0.01" min="0" value="@_fixed[idx].Monthly"
+                        <td class="num"><input class="cell" type="number" step="0.01" min="0" value="@(_fixed[idx].Monthly.ToString(System.Globalization.CultureInfo.InvariantCulture))"
                                                @onchange="e => _fixed[idx] = _fixed[idx] with { Monthly = Parse(e.Value, _fixed[idx].Monthly) }" /></td>
                         <td>@(_fixed[idx].IsCash ? "Evet" : "Hayır (amortisman)")</td>
                     </tr>

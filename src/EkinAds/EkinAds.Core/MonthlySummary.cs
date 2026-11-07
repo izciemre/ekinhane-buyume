@@ -1,6 +1,7 @@
 namespace EkinAds.Core;
 
-public sealed record PackageResult(string OrderNo, DateTime Date, Channel Channel, int Units, decimal GrossInclVat, decimal Contribution);
+public sealed record PackageResult(string OrderNo, DateTime Date, Channel Channel, int Units, decimal GrossInclVat, decimal Contribution,
+    IReadOnlyList<string>? Codes = null);
 
 /// <summary>"Gerçekleşen" ay özeti: hakediş verisinden, tahmin değil.</summary>
 public sealed record MonthlySummary(
@@ -43,7 +44,7 @@ public static class Summaries
             if (g.Count() > 1) cost += settings.SetOuterBoxCost;
             var contribution = revenue - commission - cargoPer - servicePer - cost;
             return new PackageResult(g.Key, g.First().OrderDate, Channel.Trendyol, g.Count(),
-                g.Sum(l => l.GrossInclVat), Math.Round(contribution, 2));
+                g.Sum(l => l.GrossInclVat), Math.Round(contribution, 2), g.Select(l => l.Barcode).ToList());
         }).ToList();
     }
 

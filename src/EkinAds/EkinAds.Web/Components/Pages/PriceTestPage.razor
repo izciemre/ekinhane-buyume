@@ -1,0 +1,141 @@
+@page "/fiyat-testi"
+@rendermode InteractiveServer
+@inject DataStore Store
+
+<PageTitle>Fiyat Testi</PageTitle>
+
+<h1>Fiyat testi</h1>
+<p class="muted">A grubu yüksek fiyatta, B grubu eski fiyatta. Müşterinin gördüğü fiyat (kampanya, kupon vb.) grubun fiyatından farklıysa ürün testten çıkarılır, çünkü sonucu bozar.</p>
+
+@if (Store.PriceTest is not { } test)
+{
+    <section class="card form">
+        <label>Test adı <input @bind="_name" /></label>
+        <label>Başlangıç <input type="date" @bind="_start" /></label>
+        <label>A fiyatı (yeni) <input type="number" step="0.01" @bind="_priceA" /></label>
+        <label>B fiyatı (eski) <input type="number" step="0.01" @bind="_priceB" /></label>
+    </section>
+    @if (!Store.Products.Any(p => p.Channel == Channel.Trendyol))
+    {
+        <p class="notice neg">Önce <a href="yukle">Veri Yükle</a> sayfasından güncel Trendyol ürün listesini yükleyin.</p>
+    }
+    else
+    {
+        <div class="actions">
+            <button class="primary" @onclick="Create">Ürün listesinden testi kur</button>
+            <span class="small muted">Reklama uygun, A veya B fiyatındaki Trendyol ürünleri gruplanır.</span>
+        </div>
+    }
+}
+else
+{
+    var r = PriceTests.Evaluate(test, Store.Packages, DateTime.Today);
+    var threshold = OrderCalculator.MaxVolumeDropToBreakEven(
+        OrderCalculator.Single(test.Channel, Store.Settings.Product("Porselen kupa"), test.PriceB, 0.21m, Store.Settings),
+        OrderCalculator.Single(test.Channel, Store.Settings.Product("Porselen kupa"), test.PriceA, 0.21m, Store.Settings));
+
+    <section class="card">
+        <div class="page-head">
+            <h2>@test.Name</h2>
+            <span class="muted small">@test.Start.ToString("dd.MM.yyyy") başladı · @r.Days. gün · öneri: en az 21–28 gün</span>
+        </div>
+        @if (!r.EnoughData)
+        {
+            <p class="notice">Henüz yeterli veri yok: @r.TotalOrders / @r.MinOrders sipariş. Karar vermek için beklemeye devam. Fiyatlara dokunmayın.</p>
+        }
+        else if (r.Winner == TestGroup.A)
+        {
+            <p class="notice pos">Şu ana kadar @test.PriceA.ToString("N2") ₺ ürün başına daha çok kâr getiriyor.</p>
+        }
+        else
+        {
+            <p class="notice neg">Şu ana kadar @test.PriceB.ToString("N2") ₺ ürün başına daha çok kâr getiriyor.</p>
+        }
+        <p class="small muted">Eşik: A grubunda satış adedi B'ye göre <b>%@((threshold * 100).ToString("0"))</b>'den az düşerse yüksek fiyat daha kârlı.
+            @if (r.VolumeChangeA is { } v)
+            {
+                <span>Şu an A'da ürün başına satış B'ye göre <b>@((v * 100).ToString("+0;-0"))%</b>.</span>
+            }
+        </p>
+    </section>
+
+    <section class="kpis">
+        @foreach (var g in new[] { r.A, r.B })
+        {
+            <div class="card kpi">
+                <div class="label">Grup @g.Group · @g.Price.ToString("N2") ₺ · @g.Products ürün</div>
+                <div class="val">@g.ContributionPerProduct.ToString("N2") ₺ <span class="small muted">kâr / ürün</span></div>
+                <div class="muted small">@g.Orders sipariş · @g.Units adet · toplam kâr @g.Contribution.ToString("N2") ₺</div>
+            </div>
+        }
+        <div class="card kpi">
+            <div class="label">Testten çıkarılan</div>
+            <div class="val @(r.ExcludedProducts > 0 ? "neg" : "")">@r.ExcludedProducts ürün</div>
+            <div class="muted small">müşteri farklı fiyat görüyor</div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Ürünler</h2>
+        <p class="small muted">Panelde "Müşterinin Gördüğü Fiyat" farklıysa buraya yazın (örn. zamanlanmış kampanya 349,99). Boş = satış fiyatıyla aynı.</p>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Grup</th><th>Barkod</th><th>Ürün</th><th class="num">Satış fiyatı</th><th class="num">Müşterinin gördüğü</th><th>Durum</th></tr></thead>
+                <tbody>
+                    @for (int i = 0; i < test.Items.Count; i++)
+                    {
+                        var idx = i;
+                        var item = test.Items[idx];
+                        <tr>
+                            <td><b>@item.Group</b></td>
+                            <td class="mono">@item.Code</td>
+                            <td>@item.Name</td>
+                            <td class="num">@item.ListPrice.ToString("N2")</td>
+                            <td class="num"><input class="cell" type="number" step="0.01" min="0" placeholder="aynı"
+                                                   value="@(item.CustomerPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" @onchange="e => SetSeen(idx, e.Value)" /></td>
+                            <td>@if (test.IsValid(item)) { <span class="pos">Testte</span> } else { <span class="sev sev-Kritik">Dışarıda</span> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="actions">
+        @if (_confirmEnd)
+        {
+            <span>Test silinsin mi? Sipariş verileri silinmez.</span>
+            <button @onclick="End">Evet, sil</button>
+            <button @onclick="() => _confirmEnd = false">Vazgeç</button>
+        }
+        else
+        {
+            <button @onclick="() => _confirmEnd = true">Testi sil</button>
+        }
+    </div>
+}
+
+@code {
+    private string _name = "Kupa 389,99 vs 349,99 (Trendyol)";
+    private DateTime _start = DateTime.Today;
+    private decimal _priceA = 389.99m, _priceB = 349.99m;
+    private bool _confirmEnd;
+
+    private void Create() =>
+        Store.SavePriceTest(PriceTests.Create(_name, Channel.Trendyol, _start, _priceA, _priceB, Store.Products));
+
+    private void SetSeen(int idx, object? value)
+    {
+        var test = Store.PriceTest!;
+        var raw = value?.ToString();
+        decimal? seen = decimal.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d) && d > 0 ? d : null;
+        test.Items[idx] = test.Items[idx] with { CustomerPrice = seen };
+        Store.SavePriceTest(test);
+    }
+
+    private void End()
+    {
+        Store.SavePriceTest(null);
+        _confirmEnd = false;
+    }
+}

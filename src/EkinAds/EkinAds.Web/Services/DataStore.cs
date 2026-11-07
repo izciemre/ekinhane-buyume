@@ -17,6 +17,7 @@ public sealed class DataStore
     public List<PackageResult> Packages { get; private set; }
     public List<MarketplaceProduct> Products { get; private set; }
     public List<string> ImportLog { get; private set; }
+    public PriceTest? PriceTest { get; private set; }
 
     public event Action? Changed;
 
@@ -28,6 +29,7 @@ public sealed class DataStore
         Packages = Load<List<PackageResult>>("packages.json") ?? [];
         Products = Load<List<MarketplaceProduct>>("products.json") ?? [];
         ImportLog = Load<List<string>>("import-log.json") ?? [];
+        PriceTest = Load<PriceTest>("price-test.json");
     }
 
     public string ImportTrendyolSettlement(Stream xlsx, string fileName)
@@ -57,6 +59,17 @@ public sealed class DataStore
     public void SaveSettings(BusinessSettings settings)
     {
         lock (_lock) { Settings = settings; Save("settings.json", Settings); }
+        Changed?.Invoke();
+    }
+
+    public void SavePriceTest(PriceTest? test)
+    {
+        lock (_lock)
+        {
+            PriceTest = test;
+            if (test is null) File.Delete(Path.Combine(_dir, "price-test.json"));
+            else Save("price-test.json", test);
+        }
         Changed?.Invoke();
     }
 
