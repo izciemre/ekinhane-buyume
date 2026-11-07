@@ -44,6 +44,7 @@ public sealed class DataStore
     {
         ExcelKind.TrendyolSettlement => ImportTrendyolSettlement(xlsx, fileName),
         ExcelKind.TrendyolProducts => ImportProducts(xlsx, fileName, Channel.Trendyol),
+        ExcelKind.HepsiburadaSettlement => ImportHepsiburadaSettlement(xlsx, fileName),
         _ => ImportProducts(xlsx, fileName, Channel.Hepsiburada),
     };
 
@@ -57,6 +58,23 @@ public sealed class DataStore
             Packages.RemoveAll(p => keys.Contains((p.Channel, p.OrderNo)));
             Packages.AddRange(packages);
             return Log($"Trendyol hakediş: {fileName} → {packages.Count} sipariş");
+        }
+    }
+
+    public string ImportHepsiburadaSettlement(Stream xlsx, string fileName)
+    {
+        var packages = Summaries.FromHepsiburada(Importers.ReadHepsiburadaSettlement(xlsx), Settings);
+        return AddPackages(packages, $"Hepsiburada hakediş: {fileName} → {packages.Count} sipariş");
+    }
+
+    private string AddPackages(List<PackageResult> packages, string message)
+    {
+        lock (_lock)
+        {
+            var keys = packages.Select(p => (p.Channel, p.OrderNo)).ToHashSet();
+            Packages.RemoveAll(p => keys.Contains((p.Channel, p.OrderNo)));
+            Packages.AddRange(packages);
+            return Log(message);
         }
     }
 

@@ -53,7 +53,8 @@ public sealed record ChannelRules
 }
 
 /// <summary>Ürün tipinin birim maliyeti (KDV hariç, kargo hariç).</summary>
-public sealed record ProductCost(string Name, decimal UnitCost, decimal VatRate, int SingleDesi);
+/// <param name="TypicalPrice">Olağan KDV dahil satış fiyatı; hakedişte adet yazmadığında adedi tahmin etmek için.</param>
+public sealed record ProductCost(string Name, decimal UnitCost, decimal VatRate, int SingleDesi, decimal TypicalPrice = 0);
 
 public sealed record FixedCost(string Name, decimal Monthly, bool IsCash = true);
 
@@ -68,11 +69,11 @@ public sealed record BusinessSettings
     public List<ProductCost> Products { get; init; } =
     [
         // kupa 52,30 + korunaklı kutu 10,85 + kâğıt 0,90 + mürekkep ~2 + bant 0,30 + etiket ~1 + fire %5 ~2,78
-        new("Porselen kupa", 70.13m, 0.20m, 2),
+        new("Porselen kupa", 70.13m, 0.20m, 2, 349.99m),
         // cam kupa 69,69 + kutu 6,22 + kâğıt/mürekkep/bant ~3,20 + fire ~3,64 (+ korunaklı kutu ayrıca)
-        new("Cam kupa", 93.60m, 0.20m, 2),
+        new("Cam kupa", 93.60m, 0.20m, 2, 414.99m),
         // regular tişört 118 + kâğıt 2,71 + mürekkep ~3 + bant 0,30 + poşet/etiket ~3 + fire ~6,20 + iade payı ~15
-        new("Regular tişört", 148.21m, 0.10m, 2),
+        new("Regular tişört", 148.21m, 0.10m, 2, 599.99m),
     ];
 
     public List<FixedCost> FixedCosts { get; init; } =

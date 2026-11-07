@@ -102,3 +102,63 @@ public class DetectTests
         Assert.Equal(0, ms.Position);
     }
 }
+
+public class HepsiburadaSettlementTests
+{
+    private static readonly string[] Header =
+    [
+        "Hakediş Dönemi", "Öngörülen Ödeme Tarihi", "Vade Tarihi", "Kayıt Tarihi", "Kayıt No", "Kayıt Tipi",
+        "Ürün No (SKU)", "Sipariş No", "Paket No", "Ürün Adı", "Toplam Tutar (KDV Dahil)", "Para Birimi", "Kayıt Türü", "Kayıt Sınıfı",
+    ];
+
+    private static object[] Row(string date, string type, string sku, string name, string amount) =>
+        ["d", "d", "d", date, "1", type, sku, "4134", "5536", name, amount, "TL", "x", "Sipariş bazlı"];
+
+    private const string Cam = "Kişiye Özel Fotoğraf ve Isim Baskılı Cam Kupa 300 ml";
+    private const string Por = "Isme Özel Öğretmenim Porselen Kupa 300 ml";
+
+    private static MemoryStream File()
+    {
+        using var wb = new ClosedXML.Excel.XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        object[][] rows =
+        [
+            Row("2026-11-05", "MP Stopaj", "CAM", Cam, "-6.82"),
+            Row("2026-11-05", "Sipariş tutarı", "POR", Por, "361.61"),
+            Row("2026-11-05", "MP Stopaj", "POR", Por, "-3.01"),
+            Row("2026-11-05", "Sipariş tutarı", "CAM", Cam, "818.36"),
+            Row("2026-11-07", "Tahsilat Yönetim Bedeli", "CAM", Cam, "-6.55"),
+            Row("2026-11-07", "Komisyon tutarı", "CAM", Cam, "-88.39"),
+            Row("2026-11-07", "Hizmet bedeli", "POR", Por, "-6.59"),
+            Row("2026-11-07", "Hizmet bedeli", "CAM", Cam, "-6.60"),
+            Row("2026-11-07", "Kargo Bedeli", "POR", Por, "-55.19"),
+            Row("2026-11-07", "Tahsilat Yönetim Bedeli", "POR", Por, "-2.89"),
+            Row("2026-11-07", "Kargo Bedeli", "CAM", Cam, "-110.40"),
+            Row("2026-11-07", "Komisyon tutarı", "POR", Por, "-39.05"),
+        ];
+        for (int c = 0; c < Header.Length; c++) ws.Cell(1, c + 1).Value = Header[c];
+        for (int r = 0; r < rows.Length; r++)
+            for (int c = 0; c < rows[r].Length; c++) ws.Cell(r + 2, c + 1).Value = rows[r][c].ToString();
+        ws.Cell(rows.Length + 2, 1).Value = "854.48"; // dosya sonundaki toplam satırı
+        var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        ms.Position = 0;
+        return ms;
+    }
+
+    [Fact]
+    public void Real_three_mug_order_is_one_package_with_estimated_units()
+    {
+        using var f = File();
+        Assert.Equal(ExcelKind.HepsiburadaSettlement, Importers.Detect(f));
+
+        var p = Assert.Single(Summaries.FromHepsiburada(Importers.ReadHepsiburadaSettlement(f), new BusinessSettings()));
+        Assert.Equal("4134", p.OrderNo);
+        Assert.Equal(new DateTime(2026, 11, 5), p.Date);
+        Assert.Equal(Channel.Hepsiburada, p.Channel);
+        Assert.Equal(3, p.Units);                 // 818,36 ≈ 2 cam kupa, 361,61 ≈ 1 porselen
+        Assert.Equal(1179.97m, p.GrossInclVat);
+        // 983,31 satış − 263,05 kesinti (127,44+165,59+13,19+9,44 KDV dahil) − 262,33 ürün (2×93,60 + 70,13 + 5 koli)
+        Assert.Equal(457.93m, p.Contribution);
+    }
+}

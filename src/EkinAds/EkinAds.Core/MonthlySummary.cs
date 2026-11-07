@@ -48,6 +48,38 @@ public static class Summaries
         }).ToList();
     }
 
+    /// <summary>
+    /// Hepsiburada hakedişini siparişlere çevirir. Kesintiler satır satır gerçek tutarlardır (KDV dahil).
+    /// Hakedişte adet yazmadığı için adet, satır tutarı / ürünün olağan fiyatından tahmin edilir.
+    /// Stopaj gider sayılmaz (gelir vergisine mahsup edilen ön ödeme).
+    /// </summary>
+    public static List<PackageResult> FromHepsiburada(IEnumerable<HepsiburadaSettlementRow> rows, BusinessSettings settings)
+    {
+        var vat = 1 + settings.VatOnFees;
+        return rows.GroupBy(r => r.OrderNo).Select(g =>
+        {
+            var sales = g.Where(r => r.Type == "Sipariş tutarı").ToList();
+            decimal gross = 0, revenue = 0, cost = 0;
+            int units = 0;
+            var codes = new List<string>();
+            foreach (var line in sales)
+            {
+                var product = GuessProduct(line.ProductName, settings);
+                var qty = product.TypicalPrice > 0 ? Math.Max(1, (int)Math.Round(line.AmountInclVat / product.TypicalPrice)) : 1;
+                gross += line.AmountInclVat;
+                revenue += line.AmountInclVat / (1 + product.VatRate);
+                cost += product.UnitCost * qty;
+                units += qty;
+                codes.AddRange(Enumerable.Repeat(line.Sku, qty));
+            }
+            if (units > 1) cost += settings.SetOuterBoxCost;
+            var fees = g.Where(r => r.Type != "Sipariş tutarı" && !r.Type.Contains("Stopaj", StringComparison.OrdinalIgnoreCase))
+                        .Sum(r => -r.AmountInclVat) / vat;
+            var date = sales.Count > 0 ? sales.Min(r => r.Date) : g.Min(r => r.Date);
+            return new PackageResult(g.Key, date, Channel.Hepsiburada, units, gross, Math.Round(revenue - fees - cost, 2), codes);
+        }).Where(p => p.Units > 0).ToList();
+    }
+
     public static MonthlySummary ForMonth(IEnumerable<PackageResult> all, int year, int month, BusinessSettings s)
     {
         var list = all.Where(p => p.Date.Year == year && p.Date.Month == month)

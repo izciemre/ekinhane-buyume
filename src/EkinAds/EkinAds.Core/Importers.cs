@@ -11,11 +11,14 @@ public sealed record SettlementLine(
 public sealed record TrendyolSettlement(
     IReadOnlyList<SettlementLine> Lines, decimal CargoInclVat, decimal ServiceFeeInclVat, decimal Stopaj, string SourceFile);
 
+public sealed record HepsiburadaSettlementRow(
+    string OrderNo, DateTime Date, string Type, string Sku, string ProductName, decimal AmountInclVat);
+
 public sealed record MarketplaceProduct(
     Channel Channel, string Code, string Name, string Description, decimal PriceInclVat,
     decimal CommissionRate, string Category, int ImageCount, string ShippingDays, bool Archived, string Link);
 
-public enum ExcelKind { TrendyolSettlement, TrendyolProducts, HepsiburadaProducts }
+public enum ExcelKind { TrendyolSettlement, TrendyolProducts, HepsiburadaProducts, HepsiburadaSettlement }
 
 public static class Importers
 {
@@ -23,10 +26,12 @@ public static class Importers
     public static ExcelKind Detect(Stream xlsx)
     {
         HashSet<string> names;
+        HashSet<string> firstHeader;
         try
         {
             using var wb = new XLWorkbook(xlsx);
             names = wb.Worksheets.Select(w => w.Name).ToHashSet();
+            firstHeader = wb.Worksheets.First().FirstRowUsed()?.Cells().Select(c => c.GetString().Trim()).ToHashSet() ?? [];
         }
         catch (Exception ex) when (ex is not InvalidDataException)
         {
@@ -36,8 +41,10 @@ public static class Importers
         if (names.Contains("Gelecek Ödeme Detay")) return ExcelKind.TrendyolSettlement;
         if (names.Contains("Ürünler")) return ExcelKind.TrendyolProducts;
         if (names.Contains("Ürün Bilgisi")) return ExcelKind.HepsiburadaProducts;
+        if (firstHeader.Contains("Kayıt Tipi") && firstHeader.Contains("Sipariş No") && firstHeader.Contains("Toplam Tutar (KDV Dahil)"))
+            return ExcelKind.HepsiburadaSettlement;
         throw new InvalidDataException(
-            "Bu Excel tanınmadı. Trendyol 'Gelecek Tahmini Ödemelerim', Trendyol ürün listesi veya Hepsiburada ürün bilgisi dosyası yükleyin.");
+            "Bu Excel tanınmadı. Trendyol 'Gelecek Tahmini Ödemelerim', Hepsiburada hakediş 'Detayları indir', Trendyol ürün listesi veya Hepsiburada ürün bilgisi dosyası yükleyin.");
     }
 
     private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
@@ -67,6 +74,15 @@ public static class Importers
         return new TrendyolSettlement(lines, cargo, service, Math.Round(stopaj, 2), fileName);
     }
 
+    /// <summary>Hepsiburada "Gelecek tahmini ödemeler → Detayları indir" Excel'i. Her kesinti sipariş + ürün bazında, KDV dahil.</summary>
+    public static List<HepsiburadaSettlementRow> ReadHepsiburadaSettlement(Stream xlsx) =>
+        ReadRows(xlsx, sheet: null)
+            .Where(r => Get(r, "Kayıt Tipi").Length > 0 && Get(r, "Sipariş No").Length > 0)
+            .Select(r => new HepsiburadaSettlementRow(
+                Get(r, "Sipariş No"), Date(Get(r, "Kayıt Tarihi")), Get(r, "Kayıt Tipi"),
+                Get(r, "Ürün No (SKU)"), Get(r, "Ürün Adı"), Dec(Get(r, "Toplam Tutar (KDV Dahil)"))))
+            .ToList();
+
     public static List<MarketplaceProduct> ReadTrendyolProducts(Stream xlsx) =>
         ReadRows(xlsx, "Ürünler").Select(r => new MarketplaceProduct(
             Channel.Trendyol, Get(r, "Barkod"), Get(r, "Ürün Adı"), Get(r, "Ürün Açıklaması"),
@@ -81,10 +97,10 @@ public static class Importers
 
     // ---- helpers ----
 
-    private static List<Dictionary<string, string>> ReadRows(Stream xlsx, string sheet)
+    private static List<Dictionary<string, string>> ReadRows(Stream xlsx, string? sheet)
     {
         using var wb = new XLWorkbook(xlsx);
-        var ws = wb.Worksheets.FirstOrDefault(w => w.Name == sheet)
+        var ws = sheet is null ? wb.Worksheets.First() : wb.Worksheets.FirstOrDefault(w => w.Name == sheet)
                  ?? throw new InvalidDataException($"Excel'de '{sheet}' sayfası bulunamadı. Doğru dosyayı mı yüklediniz?");
         var used = ws.RangeUsed();
         if (used is null) return [];
@@ -115,6 +131,6 @@ public static class Importers
     }
 
     private static DateTime Date(string s) =>
-        DateTime.TryParseExact(s, ["dd.MM.yyyy HH:mm", "dd.MM.yyyy"], Tr, DateTimeStyles.None, out var d) ? d
+        DateTime.TryParseExact(s, ["dd.MM.yyyy HH:mm", "dd.MM.yyyy", "yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss"], Tr, DateTimeStyles.None, out var d) ? d
         : DateTime.TryParse(s, Tr, DateTimeStyles.None, out d) ? d : DateTime.MinValue;
 }
