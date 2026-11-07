@@ -19,7 +19,7 @@
 
 - 350 ₺ altı siparişler bu tablodan değil **barem** fiyatından faturalanır (TEX/PTT 200–349,99 ₺: 70,41 ₺, 1 gün termin + zamanında kargo; kaynak: Trendyol Akademi rehberi, panelden teyit edilecek).
 - Başarısız teslimatta TEX ek ücret almaz; diğer firmalar gönderi ücretinin %25–50'si.
-- 3 Kasım siparişlerinde kesilen kargo: 87,91 ₺ (105,49 KDV dahil, tahmini) — firma/termin kontrol edilecek.
+- **Kullanılan firma: DHL eCommerce** (kullanıcı tercihi, değişmeyecek). 350 ₺ altı barem: 87,91 ₺ (3 Kasım hakedişi, 105,49 KDV dahil); 350 ₺ ve üstü: 97,99 ₺. Başarısız teslimatta gönderi ücretinin %50'si ek ücret.
 
 ## Kupa — kâr senaryoları (KDV hariç)
 
@@ -28,10 +28,9 @@ Komisyon %21 (KDV dahil fiyat üzerinden; komisyon KDV'si indirilir). Hizmet bed
 
 | Senaryo | Satış (KDV hariç) | Komisyon | Kargo | **Katkı payı** |
 |---|---|---|---|---|
-| 349,99 ₺ — 3 Kasım gerçekleşen | 291,66 | 61,25 | 87,91 | **61,38** |
-| 349,99 ₺ — TEX barem | 291,66 | 61,25 | 70,41 | **78,88** |
-| 379,99 ₺ (isme özel) — TEX | 316,66 | 66,50 | 77,54 | **91,50** |
-| 389,99 ₺ — TEX (müşteriye kargo bedava) | 324,99 | 68,25 | 77,54 | **98,08** |
+| 349,99 ₺ — DHL barem (gerçekleşen) | 291,66 | 61,25 | 87,91 | **61,38** |
+| 379,99 ₺ (isme özel) — DHL | 316,66 | 66,50 | 97,99 | **71,05** |
+| 389,99 ₺ — DHL (müşteriye kargo bedava) | 324,99 | 68,25 | 97,99 | **77,63** |
 
 **Satış başına maksimum reklam gideri = katkı payı.** Mevcut gerçekleşen: 61 ₺.
 Tedarikçi kampanyasından alımda (3 Kasım: kupa 26,51, kutu 5,43) kupa başına ~+33 ₺.
@@ -42,12 +41,12 @@ Tedarikçi kampanyasından alımda (3 Kasım: kupa 26,51, kutu 5,43) kupa başı
 |---|---|---|
 | Satış | 545,45 | |
 | Komisyon %21,5 (129,00 KDV dahil, komisyon KDV'si %20) | −107,50 | Panel ✅ |
-| Kargo TEX/PTT 0–2 desi | −77,54 | Resmi tablo ✅ (desi teyit edilecek) |
+| Kargo DHL eCommerce 0–2 desi | −97,99 | Resmi tablo ✅ (desi teyit edilecek) |
 | Platform hizmet bedeli | −10,99 | ✅ |
 | Regular tişört | −118,00 | Fatura ✅ |
 | Kâğıt (1 A4) + mürekkep + bant + poşet + fire %5 | −15,21 | ⚠️ |
 | İade payı (beden vb.) | −15,00 | ⚠️ |
-| **Katkı payı** | **~201,21** | |
+| **Katkı payı** | **~180,76** | |
 
 ## Aylık sabit giderler (birim hesaba dahil değil)
 
