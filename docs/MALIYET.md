@@ -88,10 +88,11 @@ Desi = en × boy × yükseklik / 3000 · 5 desi yerine 3 desi kutu: 137,99 → 1
 | Kalem | Aylık |
 |---|---|
 | Muhasebeci | 3.600 ₺ |
-| Muhtasar stopajı (1.440 ₺ / 3 ay; matrah 7.200 ₺ — kira yok, kaynağı muhasebeciye sorulacak) | 480 ₺ |
+| Muhtasar stopajı (Q3: 1.440 ₺, Q2: ~2.160 ₺ / 3 ay — muhtemelen muhasebeci serbest meslek makbuzu, teyit edilecek) | 480–720 ₺ |
 | KDV beyannamesi damga vergisi | 791 ₺ |
 | Muhtasar damga vergisi (939,70 ₺ / 3 ay) | ~313 ₺ |
+| Geçici vergi beyannamesi damga (1.085,20 ₺ / 3 ay; vergi 0, tamamı damga) | ~362 ₺ |
 | Baskı seti amortismanı (36.177 ₺ / 24 ay) | ~1.507 ₺ |
-| **Toplam** | **~6.691 ₺** (amortisman hariç nakit: ~5.184 ₺) |
+| **Toplam** | **~7.050–7.290 ₺** (amortisman hariç nakit: ~5.550–5.790 ₺) |
 
-Sabit gideri karşılamak için ayda ~85–110 sipariş gerekir (sipariş başı katkı 61–79 ₺; çoklu siparişlerle daha az).
+Sabit gideri karşılamak için ayda ~90–120 sipariş gerekir (sipariş başı katkı 61–79 ₺; çoklu siparişlerle daha az).
