@@ -21,7 +21,9 @@ dotnet test
 dotnet run --project EkinAds.Web
 ```
 
-Gereksinim: .NET 10 SDK. Yüklenen veriler `EkinAds.Web/App_Data/` altında JSON olarak tutulur ve git'e girmez.
+Gereksinim: .NET 10 SDK. Veriler varsayılan olarak `EkinAds.Web/App_Data/` altında JSON tutulur ve git'e girmez; `DataDir` ortam değişkeniyle başka klasör (ör. OneDrive) verilebilir.
+
+Windows'ta kurulum ve iki bilgisayarda kullanım: `docs/KURULUM.md` · Başlatma: `baslat.bat`
 
 ## Yapı
 

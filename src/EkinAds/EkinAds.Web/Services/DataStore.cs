@@ -21,9 +21,16 @@ public sealed class DataStore
 
     public event Action? Changed;
 
-    public DataStore(IWebHostEnvironment env)
+    public string DataDirectory => _dir;
+
+    /// <summary>
+    /// Veri klasörü: "DataDir" ayarı (ortam değişkeni) verilmişse o klasör, yoksa App_Data.
+    /// İki bilgisayarda aynı verinin görünmesi için OneDrive / Google Drive klasörü verilebilir.
+    /// </summary>
+    public DataStore(IWebHostEnvironment env, IConfiguration config)
     {
-        _dir = Path.Combine(env.ContentRootPath, "App_Data");
+        var configured = config["DataDir"];
+        _dir = string.IsNullOrWhiteSpace(configured) ? Path.Combine(env.ContentRootPath, "App_Data") : Path.GetFullPath(configured);
         Directory.CreateDirectory(_dir);
         Settings = Load<BusinessSettings>("settings.json") ?? new BusinessSettings();
         Packages = Load<List<PackageResult>>("packages.json") ?? [];
@@ -82,6 +89,20 @@ public sealed class DataStore
         Save("import-log.json", ImportLog);
         Changed?.Invoke();
         return message;
+    }
+
+    /// <summary>Başka bilgisayarda (bulut klasörü üzerinden) yapılan değişiklikleri yeniden okur.</summary>
+    public void Reload()
+    {
+        lock (_lock)
+        {
+            Settings = Load<BusinessSettings>("settings.json") ?? Settings;
+            Packages = Load<List<PackageResult>>("packages.json") ?? Packages;
+            Products = Load<List<MarketplaceProduct>>("products.json") ?? Products;
+            ImportLog = Load<List<string>>("import-log.json") ?? ImportLog;
+            PriceTest = Load<PriceTest>("price-test.json");
+        }
+        Changed?.Invoke();
     }
 
     private T? Load<T>(string name)

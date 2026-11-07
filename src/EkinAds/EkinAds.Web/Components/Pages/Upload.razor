@@ -5,7 +5,8 @@
 <PageTitle>Veri Yükle</PageTitle>
 
 <h1>Veri yükle</h1>
-<p class="muted">Excel'ler sadece bu uygulamanın bilgisayarında saklanır.</p>
+<p class="muted">Veriler şu klasörde saklanır: <span class="mono">@Store.DataDirectory</span>
+    <button @onclick="Store.Reload">Diğer bilgisayardaki değişiklikleri yükle</button></p>
 
 <div class="grid2">
     <section class="card">
