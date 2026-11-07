@@ -4,7 +4,7 @@
 > (komisyon oranları, ürün listesi), Trendyol hakediş raporu (3 Kasım 2026, 2 kupa siparişi),
 > Trendyol anlaşmalı kargo fiyat listesi (13 Temmuz 2026 itibarıyla, KDV hariç).
 > İşletme **KDV mükellefi** → tüm hesap **KDV hariç**. ⚠️ = tahmin, gerçek veriyle güncellenecek.
-> Kupa hacmi: **300 ml**. Son güncelleme: 8 Kasım 2026.
+> Kupa hacmi: **300 ml**. Kupa/tişört işi **Ekim 2026**'da başladı (baskı seti 20 Ekim); Temmuz satışları (~8.442 ₺ matrah) eski ürünlerden (boks eldiveni, telefon kılıfı) — karşılaştırmaya dahil edilmez. Son güncelleme: 8 Kasım 2026.
 
 ## Kargo (Trendyol anlaşmalı, KDV hariç)
 
