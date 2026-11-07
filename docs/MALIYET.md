@@ -61,10 +61,27 @@ Hakediş doğrulaması: komisyon 1.179,97 × %9 = 106,20 + KDV = 127,44 ✅ · t
 | Hizmet bedeli (13,19 KDV dahil) | −10,99 |
 | Ürün maliyeti | −70,13 |
 | **Kargodan önce kalan** | **176,71** |
-| Kargo (sipariş başı) | ⚠️ bilinmiyor — 87,91 varsayılırsa katkı **~88,80** |
+| Kargo DHL 1–2 desi (HB'de barem varsayılmadı) | −97,99 |
+| **Katkı payı (tek kupa)** | **~78,72** |
+
+**Gerçek sipariş (15 Aralık hakedişi):** 1 porselen (349,99) + 2 cam kupa (414,99) = 1.179,97 ₺, **tek paket, 5 desi**.
+Kargo 165,59 KDV dahil = **137,99 KDV hariç = DHL 5 desi fiyatıyla birebir aynı** → HB de DHL tarifesiyle faturalıyor.
+
+| Kalem | KDV hariç |
+|---|---|
+| Satış | 983,31 |
+| Komisyon %9 | −106,20 |
+| Tahsilat yönetim bedeli | −7,87 |
+| Hizmet bedeli (sipariş başı) | −10,99 |
+| Kargo (tek paket, 5 desi) | −137,99 |
+| Ürün maliyeti (porselen 70,13 + 2 × cam ~82,75) | −235,63 |
+| **Sipariş katkı payı** | **~484,63** (ürün başı ~161) |
+
+Çok ürünlü sipariş: kargo ve hizmet bedeli tek sefer → ürün başı kâr 2 katına çıkıyor. Ayrı ayrı gönderilseydi kargo 3 × 97,99 = 293,97 olurdu.
+Desi = en × boy × yükseklik / 3000 · 5 desi yerine 3 desi kutu: 137,99 → 110,99.
 
 - E-fatura harcaması: 75 ₺ (dönemsel sabit gider, sıklığı teyit edilecek).
-- Aynı kupa HB'de Trendyol'a göre ~+27 ₺ daha kârlı (komisyon %9 vs %21) → dış reklam trafiği için HB hedef sayfa adayı.
+- Tek kupa HB'de Trendyol'a göre ~+17 ₺ daha kârlı (komisyon %9 vs %21, kargo 97,99 vs 87,91) → dış reklam trafiği için HB hedef sayfa adayı.
 
 ## Aylık sabit giderler (birim hesaba dahil değil)
 
