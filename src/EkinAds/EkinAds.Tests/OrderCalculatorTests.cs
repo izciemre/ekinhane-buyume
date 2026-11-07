@@ -83,6 +83,14 @@ public class OrderCalculatorTests
         Assert.Equal(545.45m, b.Revenue);
         Assert.Equal(107.50m, b.Commission);
         Assert.Equal(97.99m, b.Cargo);
+        Assert.Equal(180.76m, b.Contribution);
+    }
+
+    [Fact]
+    public void Default_protected_contribution_is_20()
+    {
+        var b = OrderCalculator.Single(Channel.Trendyol, Kupa, 349.99m, 0.21m, S);
+        Assert.Equal(41.38m, OrderCalculator.MaxAdSpendPerOrder(b, S));
     }
 
     [Fact]

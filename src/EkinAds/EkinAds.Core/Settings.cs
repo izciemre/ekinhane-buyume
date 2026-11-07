@@ -63,7 +63,7 @@ public sealed record BusinessSettings
     public decimal SetOuterBoxCost { get; init; } = 5.00m;
     public int MonthlyPackageTarget { get; init; } = 80;
     /// <summary>Her siparişte korunmak istenen asgari katkı (reklam tavanını belirler).</summary>
-    public decimal ProtectedContributionPerOrder { get; init; } = 0m;
+    public decimal ProtectedContributionPerOrder { get; init; } = 20m;
 
     public List<ProductCost> Products { get; init; } =
     [
@@ -71,8 +71,8 @@ public sealed record BusinessSettings
         new("Porselen kupa", 70.13m, 0.20m, 2),
         // cam kupa 69,69 + kutu 6,22 + kâğıt/mürekkep/bant ~3,20 + fire ~3,64 (+ korunaklı kutu ayrıca)
         new("Cam kupa", 93.60m, 0.20m, 2),
-        // regular tişört 118 + kâğıt 2,71 + mürekkep ~3 + bant 0,30 + poşet/etiket ~3 + fire ~6,20
-        new("Regular tişört", 133.21m, 0.10m, 2),
+        // regular tişört 118 + kâğıt 2,71 + mürekkep ~3 + bant 0,30 + poşet/etiket ~3 + fire ~6,20 + iade payı ~15
+        new("Regular tişört", 148.21m, 0.10m, 2),
     ];
 
     public List<FixedCost> FixedCosts { get; init; } =
