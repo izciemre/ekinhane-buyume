@@ -1,0 +1,67 @@
+name: NVR Yedekleme - Windows exe
+
+on:
+  push:
+    paths:
+      - "NvrYedekleme/**"
+      - ".github/workflows/nvr-yedekleme.yml"
+    tags:
+      - "nvr-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  derle:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: NvrYedekleme
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: NvrYedekleme/requirements-build.txt
+
+      - name: Bağımlılıklar
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+
+      - name: Testler
+        run: python -m pytest -q tests
+
+      - name: Mail varsayılanlarını göm (repository secrets)
+        env:
+          NVR_BREVO_API_KEY: ${{ secrets.NVR_BREVO_API_KEY }}
+          NVR_MAIL_GONDEREN: ${{ secrets.NVR_MAIL_GONDEREN }}
+          NVR_MAIL_ALICILAR: ${{ secrets.NVR_MAIL_ALICILAR }}
+        run: python build/gomulu_olustur.py
+
+      - name: Derle
+        run: |
+          python build/surum_bilgisi.py
+          pyinstaller --noconfirm --clean NVR_Yedekleme.spec
+
+      - name: Exe açılış testi (arayüzsüz)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\NVR_Yedekleme.exe -ArgumentList "--otomatik","--veri","$env:RUNNER_TEMP\nvr_test" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\nvr_test\hata_kaydi.log"; exit 1 }
+          Get-Content "$env:RUNNER_TEMP\nvr_test\hata_kaydi.log"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NVR_Yedekleme
+          path: NvrYedekleme/dist/NVR_Yedekleme.exe
+          retention-days: 30
+
+      - name: Sürüm yayınla (nvr-v* etiketi)
+        if: startsWith(github.ref, 'refs/tags/nvr-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: NvrYedekleme/dist/NVR_Yedekleme.exe
