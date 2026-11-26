@@ -1,4 +1,4 @@
-"""Yedekleme akışı: cihazdan çek → ham dosyalar + Excel + CSV → zip → mail.
+"""Yedekleme akışı: cihazdan çek → ham dosyalar + Excel + CSV → zip.
 
 Arayüzden bağımsızdır; GUI de, zamanlanmış görev (--otomatik) de bunu kullanır.
 """
@@ -9,33 +9,18 @@ import json
 import logging
 import os
 import re
-import socket
 import sys
 import traceback
 import zipfile
 
 import requests
 
-from . import guvenli_depo, mail_gonder, yollar, zamanlayici
+from . import guvenli_depo, yollar, zamanlayici
 from .kesif import Cihaz
 from .rapor import rapor_yaz
 from .toplayicilar import DahuaToplayici, HikToplayici, dahua_ayristir, dahua_csv_yaz, hik_ayristir
 
 log = logging.getLogger("nvr_yedek")
-
-try:  # Derleme sırasında (GitHub Actions) gizli değerlerden üretilir; depoda yoktur.
-    from ._gomulu import GOMULU_MAIL  # type: ignore
-except ImportError:
-    GOMULU_MAIL = {}
-
-MAIL_VARSAYILAN = {
-    "api_anahtari": "",
-    "gonderen_ad": "NVR Yedek",
-    "gonderen_adres": "",
-    "alicilar": [],
-    "smtp": {},
-}
-
 
 # --------------------------------------------------------------------------- yardımcılar
 
@@ -49,49 +34,6 @@ def config_oku():
 
 def config_yaz(veri):
     guvenli_depo.yapilandirma_yaz(yollar.config_yolu(), veri)
-
-
-def mail_ayari_al():
-    """Varsayılan ← gömülü (derleme) ← kullanıcı ayarı; gizli alanlar çözülmüş olarak."""
-    ayar = dict(MAIL_VARSAYILAN)
-    ayar.update({k: v for k, v in GOMULU_MAIL.items() if v})
-    ustuyaz = config_oku().get("mail")
-    if isinstance(ustuyaz, dict):
-        ayar.update({k: v for k, v in ustuyaz.items() if v not in ("", None, [], {})})
-    ayar = dict(ayar)
-    try:
-        ayar["api_anahtari"] = guvenli_depo.ac(ayar.get("api_anahtari", ""))
-    except OSError:
-        log.error("Mail API anahtarı çözülemedi (başka bilgisayarda şifrelenmiş olabilir)")
-        ayar["api_anahtari"] = GOMULU_MAIL.get("api_anahtari", "")
-    if isinstance(ayar.get("smtp"), dict) and ayar["smtp"].get("sifre"):
-        smtp = dict(ayar["smtp"])
-        try:
-            smtp["sifre"] = guvenli_depo.ac(smtp["sifre"])
-        except OSError:
-            smtp["sifre"] = ""
-        ayar["smtp"] = smtp
-    if isinstance(ayar.get("alicilar"), str):
-        ayar["alicilar"] = [a.strip() for a in re.split(r"[,;\s]+", ayar["alicilar"]) if a.strip()]
-    return ayar
-
-
-def mail_ayari_kaydet(yeni):
-    """Kullanıcının girdiği mail ayarını şifreleyerek kaydeder."""
-    config = config_oku()
-    kayit = dict(yeni)
-    if kayit.get("api_anahtari") and not guvenli_depo.gizli_mi(kayit["api_anahtari"]):
-        kayit["api_anahtari"] = guvenli_depo.gizle(kayit["api_anahtari"])
-    smtp = dict(kayit.get("smtp") or {})
-    if smtp.get("sifre") and not guvenli_depo.gizli_mi(smtp["sifre"]):
-        smtp["sifre"] = guvenli_depo.gizle(smtp["sifre"])
-    kayit["smtp"] = smtp
-    config["mail"] = kayit
-    config_yaz(config)
-
-
-def gomulu_mail_var_mi():
-    return bool(GOMULU_MAIL.get("api_anahtari"))
 
 
 def kamera_sifreleri_yukle():
@@ -228,65 +170,6 @@ def bir_cihazi_yedekle(cihaz, kadi, sifre, firma="", kamera_sifreleri=None, iler
     return sonuc
 
 
-# --------------------------------------------------------------------------- mail
-
-def _mail_govdesi(firma, sonuclar, otomatik):
-    basarili = [s for s in sonuclar if s["basari"]]
-    basarisiz = [s for s in sonuclar if not s["basari"]]
-    satir = [
-        "Firma / Lokasyon : %s" % (firma or "(belirtilmedi)"),
-        "Tarih            : %s" % dt.datetime.now().strftime("%d.%m.%Y %H:%M"),
-        "Çalışma tipi     : %s" % ("Otomatik (aylık)" if otomatik else "Elle"),
-        "Sonuç            : %d/%d cihaz başarılı" % (len(basarili), len(sonuclar)),
-        "",
-    ]
-    if basarili:
-        satir.append("BAŞARILI:")
-        for s in basarili:
-            o = s.get("ozet", {})
-            ek = " — %d kamera, %d disk" % (o.get("kamera", 0), o.get("disk", 0))
-            not_ = " (eksik: %s)" % "; ".join(s["eksik"]) if s["eksik"] else ""
-            satir.append("  ✓ %s  %s  [%s]%s%s" % (s["ip"], s.get("ad") or "", s["marka"], ek, not_))
-        satir.append("")
-    if basarisiz:
-        satir.append("BAŞARISIZ:")
-        for s in basarisiz:
-            satir.append("  ✗ %s  %s  [%s]  —  %s" % (s["ip"], s.get("ad") or "", s["marka"], s["hata"]))
-        satir.append("")
-    satir.append("Yedek dosyaları (Excel + CSV + ham veriler) ekte zip olarak gönderildi.")
-    return "\n".join(satir)
-
-
-def sonuc_maili_gonder(firma, sonuclar, otomatik=False):
-    """('gonderildi'|'kuyruklandi'|'atlandi', ayrıntı) döner."""
-    if not sonuclar:
-        return "atlandi", "gönderilecek sonuç yok"
-    ayar = mail_ayari_al()
-    if not mail_gonder.ayar_tamam_mi(ayar):
-        return "atlandi", "mail ayarları eksik (Ayarlar → Mail)"
-    basarili = [s for s in sonuclar if s["basari"]]
-    basarisiz = [s for s in sonuclar if not s["basari"]]
-    if basarisiz and basarili:
-        isaret, ozet = "⚠", "%d/%d başarılı" % (len(basarili), len(sonuclar))
-    elif basarisiz:
-        isaret, ozet = "✗", "%d cihaz BAŞARISIZ" % len(basarisiz)
-    else:
-        isaret, ozet = "✓", "%d cihaz başarılı" % len(basarili)
-    konu = "%s [%s] NVR Yedek — %s" % (isaret, firma or "Genel", ozet)
-    govde = _mail_govdesi(firma, sonuclar, otomatik)
-    ekler = [s["zip"] for s in basarili if s.get("zip")]
-    mail_gonder.kuyrugu_gonder(ayar, yollar.kuyruk_klasoru())
-    return mail_gonder.gonder_veya_kuyrukla(ayar, yollar.kuyruk_klasoru(), konu, govde, ekler)
-
-
-def test_maili_gonder():
-    ayar = mail_ayari_al()
-    return mail_gonder.gonder(
-        ayar, "✓ NVR Yedek — test maili",
-        "Bu bir test mailidir. Mail ayarların çalışıyor.\n\nGönderim zamanı: %s"
-        % dt.datetime.now().strftime("%d.%m.%Y %H:%M"))
-
-
 # --------------------------------------------------------------------------- otomatik
 
 def gorev_hedefi():
@@ -333,20 +216,12 @@ def otomatik_zaman_kaydet(firma, gun, saat, cihaz_ipleri=None):
 
 
 def otomatik_calis(ilerleme=None):
-    """Kayıtlı cihazları yedekleyip sonuç mailini atar (zamanlanmış görev bunu çağırır)."""
+    """Kayıtlı cihazları yedekler (zamanlanmış görev bunu çağırır)."""
     log.info("Otomatik yedekleme başladı")
     oto = otomatik_ayar()
     firma = oto.get("firma", "")
     if not oto.get("cihazlar"):
-        try:
-            ayar = mail_ayari_al()
-            if mail_gonder.ayar_tamam_mi(ayar):
-                mail_gonder.gonder_veya_kuyrukla(
-                    ayar, yollar.kuyruk_klasoru(),
-                    "⚠ [%s] NVR Otomatik Yedek — yapılandırma yok" % (firma or "Genel"),
-                    "Otomatik yedek çalıştı ama kayıtlı cihaz bulunamadı. Kurulumu tekrar yapın.", [])
-        except Exception:  # noqa: BLE001
-            log.exception("Boş yapılandırma bildirimi gönderilemedi")
+        log.warning("Otomatik yedek çalıştı ama kayıtlı cihaz yok")
         return []
 
     sonuclar = []
@@ -365,8 +240,8 @@ def otomatik_calis(ilerleme=None):
         sonuclar.append(bir_cihazi_yedekle(
             cihaz, c.get("kullanici", "admin"), sifre, firma, kamera_sifreleri,
             (lambda m, y, ip=c["ip"]: ilerleme("%s — %s" % (ip, m), y)) if ilerleme else None))
-    durum, ayrinti = sonuc_maili_gonder(firma, sonuclar, otomatik=True)
-    log.info("Otomatik yedekleme bitti: mail=%s (%s)", durum, ayrinti)
+    basarili = sum(1 for s in sonuclar if s["basari"])
+    log.info("Otomatik yedekleme bitti: %d/%d cihaz başarılı", basarili, len(sonuclar))
     return sonuclar
 
 
@@ -389,17 +264,6 @@ def ortam_kontrol():
             sonuc.append(("ok", "Yönetici yetkisi var (aylık görev kurulabilir)"))
         else:
             sonuc.append(("uyari", "Yönetici yetkisi yok (aylık görev kurmak için gerekir)"))
-    try:
-        s = socket.create_connection(("api.brevo.com", 443), timeout=6)
-        s.close()
-        sonuc.append(("ok", "Mail sunucusuna (Brevo 443) ulaşılıyor"))
-    except OSError:
-        sonuc.append(("uyari", "Brevo 443'e ulaşılamadı — mailler kuyruğa alınıp sonra denenir"))
-    if not mail_gonder.ayar_tamam_mi(mail_ayari_al()):
-        sonuc.append(("uyari", "Mail ayarları eksik — Ayarlar sayfasından tamamlayın"))
-    bekleyen = mail_gonder.kuyruk_sayisi(yollar.kuyruk_klasoru())
-    if bekleyen:
-        sonuc.append(("uyari", "Kuyrukta %d bekleyen mail var" % bekleyen))
     return sonuc
 
 

@@ -13,7 +13,6 @@ bilgilerinin yedeğini alan Windows masaüstü uygulaması. Eski komut satırı 
 | **IP ile ekleme** | Farklı ağdaki / VPN arkasındaki cihaz IP ve port ile eklenir, marka otomatik tespit edilir. |
 | **Yedeklenen bilgiler** | Cihaz bilgisi (model, seri no, yazılım), ağ ayarları (NIC, bonding, DNS), ekli kameralar (IP, port, protokol, kullanıcı, durum; Hikvision'da şifre), diskler (kapasite, doluluk, sağlık), disk grupları, RAID. |
 | **Çıktılar** | `Rapor_<model>_<ip>.xlsx` (biçimli tek sayfa rapor), Dahua için NVR'a geri yüklenebilir `RemoteConfig_*.csv`, Hikvision için kamera CSV'si, `ham/` klasöründe cihazın ham yanıtları, hepsini içeren `Yedek_*.zip`. |
-| **Mail** | Sonuç özeti + zip ekleri Brevo API (443) ile, olmazsa SMTP ile gönderilir; ikisi de olmazsa kuyruğa alınıp sonraki çalışmada tekrar denenir. |
 | **Aylık otomatik yedek** | Windows Görev Zamanlayıcı'ya SYSTEM olarak kaydedilir: oturum açık olmasa da çalışır, PC o gün kapalıysa açılışta telafi eder. Şifreler Windows DPAPI ile o bilgisayara özel şifrelenir. |
 | **Yedek geçmişi** | Alınmış tüm yedekler listelenir; Excel raporu / klasör tek tıkla açılır. |
 
@@ -43,23 +42,6 @@ Exe, GitHub Actions ile Windows üzerinde otomatik derlenir
 exe üretilir ve **Actions → ilgili çalışma → Artifacts → NVR_Yedekleme** altından indirilir.
 `nvr-v4.0.0` gibi bir etiket push'lanırsa exe ayrıca bir GitHub Release'e eklenir.
 
-### Mail varsayılanları (gizli bilgiler)
-
-API anahtarı ve mail adresleri **kodda veya depoda tutulmaz**. Derlemede şu repository
-secret'larından exe'ye gömülür (GitHub → Settings → Secrets and variables → Actions):
-
-| Secret | Örnek |
-|---|---|
-| `NVR_BREVO_API_KEY` | `xkeysib-...` |
-| `NVR_MAIL_GONDEREN` | Brevo'da doğrulanmış gönderen adresi |
-| `NVR_MAIL_ALICILAR` | `alici1@firma.com,alici2@firma.com` |
-
-Secret tanımlı değilse exe yine derlenir; mail bilgileri uygulamada **Ayarlar** sayfasından
-girilir (DPAPI ile şifrelenip saklanır).
-
-> Not: Exe'ye gömülen bir anahtar exe'yi elinde bulunduran biri tarafından çıkarılabilir.
-> Exe'yi müşteriye bırakacaksanız gönderim yetkisi kısıtlı ayrı bir Brevo anahtarı kullanın.
-
 ### Elle derleme (Windows)
 
 ```bat
@@ -83,8 +65,7 @@ nvr_yedekleme/
   kesif.py                  ağ taraması (DHIP / SADP), marka tespiti
   toplayicilar.py           cihazdan veri çekme (CGI / ISAPI) ve ayrıştırma, Dahua CSV
   rapor.py                  Excel raporu
-  yedekleme.py              yedekleme akışı, mail, otomatik çalışma, geçmiş
-  mail_gonder.py            Brevo API + SMTP + kuyruk
+  yedekleme.py              yedekleme akışı, otomatik çalışma, geçmiş
   guvenli_depo.py           Windows DPAPI şifreleme
   zamanlayici.py            Windows Görev Zamanlayıcı
   yollar.py                 veri klasörü
@@ -99,6 +80,7 @@ tests/                      sahte NVR sunucusu + testler
 - Erişilemeyen cihaz anında hata verir (v3'te her uç için 15 sn zaman aşımı beklenirdi).
 - Zip dosyasının kendi içine yazılması hatası düzeltildi.
 - Yedekler firma adına göre alt klasörlere ayrılır.
-- Mail ve kamera şifreleri arayüzden düzenlenir; API anahtarı artık exe'de düz metin değil.
+- Mail gönderimi kaldırıldı (API anahtarı artık exe'de yok); yedekler yalnızca yerel klasöre kaydedilir.
+- Kamera şifreleri arayüzden düzenlenir.
 - Zamanlanmış görev veri klasörünü parametre olarak alır (exe taşınsa da ayarlar karışmaz).
 - Yönetici yetkisi gerekince program kendini UAC ile yeniden açabilir.

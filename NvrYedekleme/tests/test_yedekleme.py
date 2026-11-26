@@ -93,16 +93,12 @@ def test_kesif_ayristirma():
     assert not bulunan["bb"].kayit_cihazi and bulunan["bb"].disk_sayisi == 0
 
 
-def test_otomatik_ve_mail_ayari():
-    yedekleme.otomatik_kaydet("F", [(kesif.Cihaz("Dahua", "1.2.3.4"), "admin", "gizli")], 5, "10:30")
+def test_otomatik_ayar():
+    yedekleme.otomatik_kaydet("F", [(kesif.Cihaz("Dahua", "127.0.0.1", http_port=1), "admin", "gizli")], 5, "10:30")
     oto = yedekleme.otomatik_ayar()
     assert oto["gun"] == 5 and oto["cihazlar"][0]["sifre"] != "gizli"
-    yedekleme.mail_ayari_kaydet({"api_anahtari": "xkeysib-test", "gonderen_adres": "a@b.c",
-                                 "alicilar": ["x@y.z"], "smtp": {}})
-    ayar = yedekleme.mail_ayari_al()
-    assert ayar["api_anahtari"] == "xkeysib-test" and ayar["alicilar"] == ["x@y.z"]
-    assert "xkeysib-test" not in open(yollar.config_yolu(), encoding="utf-8").read()
-    assert len(yedekleme.yedek_gecmisi()) >= 0
+    assert "gizli" not in open(yollar.config_yolu(), encoding="utf-8").read()
+    assert yedekleme.otomatik_calis()[0]["basari"] is False  # kapalı port
 
 
 def test_erisilemeyen_cihaz_hizli_hata():

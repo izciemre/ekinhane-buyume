@@ -17,7 +17,7 @@ class OtomatikSayfasi(QWidget):
         sayfa, d = ortak.sayfa_iskeleti(
             "Aylık Otomatik Yedek",
             "Seçtiğiniz cihazlar her ay belirlediğiniz gün ve saatte, bilgisayarda oturum açık "
-            "olmasa bile otomatik yedeklenir ve sonuç mail ile gönderilir. PC o gün kapalıysa "
+            "olmasa bile otomatik yedeklenir; yedekler Yedek Geçmişi'nde görünür. PC o gün kapalıysa "
             "ilk açılışta yapılır.")
         dis = QVBoxLayout(self)
         dis.setContentsMargins(0, 0, 0, 0)
@@ -50,7 +50,7 @@ class OtomatikSayfasi(QWidget):
         izgara = QGridLayout()
         izgara.setHorizontalSpacing(14)
         self.firma = QLineEdit()
-        self.firma.setPlaceholderText("Mail konusunda görünür")
+        self.firma.setPlaceholderText("Yedekler bu ada göre klasörlenir")
         self.gun = QSpinBox()
         self.gun.setRange(1, 28)
         self.gun.setSuffix(". gün")
@@ -95,7 +95,7 @@ class OtomatikSayfasi(QWidget):
         alt = QHBoxLayout()
         self.kaldir_btn = ortak.buton("Görevi Kaldır", "sil", "tehlike")
         self.test_btn = ortak.buton("Şimdi Test Et", "yenile",
-                                    ipucu="Kayıtlı cihazları şimdi yedekleyip mail atar")
+                                    ipucu="Kayıtlı cihazları şimdi yedekler")
         self.kaydet_btn = ortak.buton("Kaydet ve Görevi Kur", "otomatik", "birincil")
         alt.addWidget(self.kaldir_btn)
         alt.addStretch(1)
@@ -202,8 +202,8 @@ class OtomatikSayfasi(QWidget):
 
     def _test(self):
         self._zaman_kaydet()
-        if not ortak.soru(self, "Test çalıştırması", "Kayıtlı %d cihaz şimdi yedeklenip sonuç "
-                          "maili gönderilecek. Devam edilsin mi?" % len(self._ipler())):
+        if not ortak.soru(self, "Test çalıştırması", "Kayıtlı %d cihaz şimdi yedeklenecek. "
+                          "Devam edilsin mi?" % len(self._ipler())):
             return
         self.test_btn.setEnabled(False)
         self.test_btn.setText("Çalışıyor...")
@@ -219,8 +219,7 @@ class OtomatikSayfasi(QWidget):
             basarili = sum(1 for s in sonuclar if s["basari"])
             satirlar = ["%s %s  %s" % ("✓" if s["basari"] else "✗", s["ip"],
                                       "" if s["basari"] else s["hata"]) for s in sonuclar]
-            ortak.bilgi(self, "Test bitti", "%d/%d cihaz başarılı.\n\n%s\n\nGelen kutunuzu "
-                        "kontrol edin." % (basarili, len(sonuclar), "\n".join(satirlar)))
+            ortak.bilgi(self, "Test bitti", "%d/%d cihaz başarılı.\n\n%s" % (basarili, len(sonuclar), "\n".join(satirlar)))
 
     def _yonetici(self):
         if zamanlayici.yonetici_olarak_yeniden_baslat("--sayfa otomatik"):

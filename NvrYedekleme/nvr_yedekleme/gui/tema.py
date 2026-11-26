@@ -200,9 +200,6 @@ def simge(ad, renk="#FFFFFF", boyut=20):
     elif ad == "klasor":
         yol = QPainterPath(); yol.moveTo(3, 7); yol.lineTo(9, 7); yol.lineTo(11, 9); yol.lineTo(21, 9)
         yol.lineTo(21, 19); yol.lineTo(3, 19); yol.closeSubpath(); p.drawPath(yol)
-    elif ad == "mail":
-        p.drawRoundedRect(QRectF(3, 6, 18, 13), 2, 2)
-        p.drawLine(QPointF(3.5, 7), QPointF(12, 13)); p.drawLine(QPointF(20.5, 7), QPointF(12, 13))
     elif ad == "goz":
         yol = QPainterPath(); yol.moveTo(2.5, 12); yol.quadTo(12, 3, 21.5, 12); yol.quadTo(12, 21, 2.5, 12)
         p.drawPath(yol); p.drawEllipse(QPointF(12, 12), 3, 3)

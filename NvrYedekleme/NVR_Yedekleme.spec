@@ -15,7 +15,7 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[],
-    hiddenimports=["nvr_yedekleme._gomulu"],
+    hiddenimports=[],
     excludes=GEREKSIZ,
     noarchive=False,
 )

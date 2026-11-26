@@ -35,13 +35,6 @@ jobs:
       - name: Testler
         run: python -m pytest -q tests
 
-      - name: Mail varsayılanlarını göm (repository secrets)
-        env:
-          NVR_BREVO_API_KEY: ${{ secrets.NVR_BREVO_API_KEY }}
-          NVR_MAIL_GONDEREN: ${{ secrets.NVR_MAIL_GONDEREN }}
-          NVR_MAIL_ALICILAR: ${{ secrets.NVR_MAIL_ALICILAR }}
-        run: python build/gomulu_olustur.py
-
       - name: Derle
         run: |
           python build/surum_bilgisi.py

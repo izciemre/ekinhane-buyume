@@ -87,7 +87,7 @@ class IpEkleDialog(QDialog):
 
 
 class CihazlarSayfasi(QWidget):
-    yedekleme_istendi = Signal(str, list, bool)  # firma, [(Cihaz, kadi, sifre)], mail
+    yedekleme_istendi = Signal(str, list)  # firma, [(Cihaz, kadi, sifre)]
 
     def __init__(self):
         super().__init__()
@@ -195,8 +195,6 @@ class CihazlarSayfasi(QWidget):
         self.tumunu_sec.toggled.connect(self._tumunu_sec)
         self.secim_etiket = QLabel("")
         self.secim_etiket.setObjectName("soluk")
-        self.mail = QCheckBox("Bitince sonucu mail ile gönder")
-        self.mail.setChecked(True)
         self.yedekle_btn = ortak.buton("Seçilenleri Yedekle", "yedek", "birincil")
         self.yedekle_btn.setMinimumWidth(190)
         self.yedekle_btn.setIconSize(QSize(16, 16))
@@ -205,8 +203,6 @@ class CihazlarSayfasi(QWidget):
         alt.addSpacing(8)
         alt.addWidget(self.secim_etiket)
         alt.addStretch(1)
-        alt.addWidget(self.mail)
-        alt.addSpacing(10)
         alt.addWidget(self.yedekle_btn)
         d.addLayout(alt)
 
@@ -354,7 +350,7 @@ class CihazlarSayfasi(QWidget):
                         % "\n  ".join(sifresiz))
             self.sifre.setFocus()
             return
-        self.yedekleme_istendi.emit(self.firma.text().strip(), secimler, self.mail.isChecked())
+        self.yedekleme_istendi.emit(self.firma.text().strip(), secimler)
 
     def mesgul(self, durum):
         for w in (self.tara_btn, self.ekle_btn, self.yedekle_btn):

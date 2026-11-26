@@ -1,6 +1,6 @@
 """Güvenli saklama — Windows DPAPI (makine kapsamı).
 
-NVR şifreleri ve mail API anahtarı gibi gizli bilgileri o bilgisayara bağlı olarak
+NVR şifreleri gibi gizli bilgileri o bilgisayara bağlı olarak
 şifreler; şifreli veri başka bir makineye kopyalansa çözülemez.
 
 Makine kapsamı (CRYPTPROTECT_LOCAL_MACHINE) kullanılır, çünkü aylık otomatik görev

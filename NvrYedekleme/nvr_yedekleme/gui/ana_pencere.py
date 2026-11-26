@@ -108,14 +108,14 @@ class AnaPencere(QMainWindow):
             sayfa.yenile()
         self.yigin.setCurrentWidget(sayfa)
 
-    def _yedekle(self, firma, secimler, mail):
+    def _yedekle(self, firma, secimler):
         if self.islem.calisiyor_mu():
             ortak.uyari(self, "Yedekleme sürüyor", "Önceki yedekleme bitmeden yenisi başlatılamaz.")
             self.sayfa_ac("islem")
             return
         self.cihazlar.mesgul(True)
         self.sayfa_ac("islem")
-        self.islem.baslat(firma, secimler, mail)
+        self.islem.baslat(firma, secimler)
         self.durum_yaz("%d cihaz yedekleniyor..." % len(secimler), 0)
 
     def _yedekleme_bitti(self):

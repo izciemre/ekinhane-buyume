@@ -1,4 +1,4 @@
-"""Programın veri klasörü (yapılandırma, yedekler, log, mail kuyruğu).
+"""Programın veri klasörü (yapılandırma, yedekler, log).
 
 Öncelik:
   1) Komut satırında --veri "<klasör>" verilmişse o (zamanlanmış görev bunu kullanır).
@@ -12,7 +12,6 @@ import sys
 YEDEK_KOK = "nvr_yedekler"
 SIFRE_DOSYASI = "kamera_sifreleri.json"
 YAPILANDIRMA = "nvr_yapilandirma.json"
-KUYRUK = "mail_kuyrugu"
 LOG_DOSYASI = "hata_kaydi.log"
 
 _veri_klasoru = None
@@ -82,10 +81,6 @@ def config_yolu():
 
 def sifre_dosyasi():
     return yol(SIFRE_DOSYASI)
-
-
-def kuyruk_klasoru():
-    return yol(KUYRUK)
 
 
 def log_dosyasi():

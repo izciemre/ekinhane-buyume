@@ -64,12 +64,10 @@ class YedeklemeIscisi(_Isci):
     cihaz_basladi = Signal(int)
     cihaz_ilerleme = Signal(int, str, int)
     cihaz_bitti = Signal(int, object)
-    mail_durumu = Signal(str, str)
 
-    def __init__(self, firma, secimler, mail_gonder, kamera_sifreleri):
+    def __init__(self, firma, secimler, kamera_sifreleri):
         super().__init__()
-        self.firma, self.secimler = firma, secimler
-        self.mail_gonder, self.kamera_sifreleri = mail_gonder, kamera_sifreleri
+        self.firma, self.secimler, self.kamera_sifreleri = firma, secimler, kamera_sifreleri
 
     def calis(self):
         sonuclar = []
@@ -82,21 +80,15 @@ class YedeklemeIscisi(_Isci):
                 lambda m, y, i=i: self.cihaz_ilerleme.emit(i, m, -1 if y is None else y))
             sonuclar.append(sonuc)
             self.cihaz_bitti.emit(i, sonuc)
-        if self.mail_gonder and sonuclar:
-            self.mail_durumu.emit("gonderiliyor", "")
-            durum, ayrinti = yedekleme.sonuc_maili_gonder(self.firma, sonuclar)
-            self.mail_durumu.emit(durum, ayrinti)
         return sonuclar
 
 
-class MailIscisi(_Isci):
+class FonksiyonIscisi(_Isci):
+    """Herhangi bir fonksiyonu arka planda çalıştırır."""
+
     def __init__(self, fonk, *argumanlar):
         super().__init__()
         self.fonk, self.argumanlar = fonk, argumanlar
 
     def calis(self):
         return self.fonk(*self.argumanlar)
-
-
-class FonksiyonIscisi(MailIscisi):
-    """Herhangi bir fonksiyonu arka planda çalıştırır."""

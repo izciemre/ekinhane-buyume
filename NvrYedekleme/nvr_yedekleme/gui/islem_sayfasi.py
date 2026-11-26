@@ -46,10 +46,6 @@ class IslemSayfasi(QWidget):
         od.addWidget(self.alt_durum)
         d.addWidget(ozet_kart)
 
-        self.mail_banner = ortak.Banner("", "ok")
-        self.mail_banner.hide()
-        d.addWidget(self.mail_banner)
-
         bolucu = QSplitter(Qt.Vertical)
         self.tablo = QTableWidget(0, len(SUTUNLAR))
         self.tablo.setHorizontalHeaderLabels(SUTUNLAR)
@@ -79,24 +75,21 @@ class IslemSayfasi(QWidget):
         self.iptal_btn = ortak.buton("Durdur", "hata", "tehlike",
                                      "Sıradaki cihazlara geçmeden durdurur (çalışan cihaz bitirilir)")
         self.klasor_btn = ortak.buton("Yedek Klasörünü Aç", "klasor")
-        self.mail_btn = ortak.buton("Sonucu Mail Gönder", "mail")
         self.oto_btn = ortak.buton("Aylık Otomatik Yedeğe Ekle", "otomatik", "birincil")
         alt.addWidget(self.iptal_btn)
         alt.addStretch(1)
         alt.addWidget(self.klasor_btn)
-        alt.addWidget(self.mail_btn)
         alt.addWidget(self.oto_btn)
         d.addLayout(alt)
         self.iptal_btn.clicked.connect(self._iptal)
         self.klasor_btn.clicked.connect(self._klasor_ac)
-        self.mail_btn.clicked.connect(self._mail_tekrar)
         self.oto_btn.clicked.connect(self._otomatige_ekle)
         self._butonlar(calisiyor=False, sonuc_var=False)
 
     # ------------------------------------------------------------------
     def _butonlar(self, calisiyor, sonuc_var):
         self.iptal_btn.setVisible(calisiyor)
-        for b in (self.klasor_btn, self.mail_btn, self.oto_btn):
+        for b in (self.klasor_btn, self.oto_btn):
             b.setVisible(sonuc_var and not calisiyor)
 
     def _log(self, metin):
@@ -113,11 +106,10 @@ class IslemSayfasi(QWidget):
     def calisiyor_mu(self):
         return self.isci is not None
 
-    def baslat(self, firma, secimler, mail_gonder):
+    def baslat(self, firma, secimler):
         self.firma, self.secimler, self.sonuclar = firma, secimler, {}
         self.tablo.setRowCount(0)
         self.log.clear()
-        self.mail_banner.hide()
         for i, (c, kadi, _s) in enumerate(secimler):
             self.tablo.insertRow(i)
             ikon = QTableWidgetItem()
@@ -143,12 +135,10 @@ class IslemSayfasi(QWidget):
         self._log("%d cihaz için yedekleme başladı (veri klasörü: %s)"
                   % (len(secimler), yollar.veri_klasoru()))
         self._butonlar(calisiyor=True, sonuc_var=False)
-        self.isci = isciler.YedeklemeIscisi(firma, secimler, mail_gonder,
-                                            yedekleme.kamera_sifreleri_yukle())
+        self.isci = isciler.YedeklemeIscisi(firma, secimler, yedekleme.kamera_sifreleri_yukle())
         self.isci.cihaz_basladi.connect(self._cihaz_basladi)
         self.isci.cihaz_ilerleme.connect(self._cihaz_ilerleme)
         self.isci.cihaz_bitti.connect(self._cihaz_bitti)
-        self.isci.mail_durumu.connect(self._mail_durumu)
         self.isci.bitti.connect(self._hepsi_bitti)
         self.isci.hata.connect(lambda h: (self._log("HATA: " + h), self._hepsi_bitti([])))
         isciler.baslat(self, self.isci)
@@ -223,27 +213,6 @@ class IslemSayfasi(QWidget):
         self._sayac_guncelle()
         self.cubuk.setValue(int(len(self.sonuclar) * 100 / max(len(self.secimler), 1)))
 
-    def _mail_durumu(self, durum, ayrinti):
-        if durum == "gonderiliyor":
-            self.alt_durum.setText("Sonuç maili gönderiliyor...")
-            self._log("Sonuç maili gönderiliyor...")
-            return
-        self._mail_banner_goster(durum, ayrinti)
-
-    def _mail_banner_goster(self, durum, ayrinti):
-        if durum == "gonderildi":
-            alicilar = ", ".join(yedekleme.mail_ayari_al().get("alicilar", []))
-            metin, tur = "✓ Sonuç maili gönderildi (%s) — alıcı: %s" % (ayrinti, alicilar), "ok"
-        elif durum == "kuyruklandi":
-            metin, tur = ("Mail şu an gönderilemedi, kuyruğa alındı (sonraki çalışmada tekrar "
-                          "denenecek).\nSebep: %s" % ayrinti), "uyari"
-        else:
-            metin, tur = "Mail gönderilmedi: %s" % ayrinti, "uyari"
-        self.mail_banner.etiket.setText(metin)
-        self.mail_banner.tur_ayarla(tur)
-        self.mail_banner.show()
-        self._log(metin.replace("\n", " "))
-
     def _hepsi_bitti(self, _sonuclar):
         self.isci = None
         n = len(self.secimler)
@@ -280,16 +249,6 @@ class IslemSayfasi(QWidget):
             kok = yollar.yedek_kok()
             ortak.dosya_ac(os.path.join(kok, self.firma) if self.firma and
                            os.path.isdir(os.path.join(kok, self.firma)) else kok)
-
-    def _mail_tekrar(self):
-        sonuclar = list(self.sonuclar.values())
-        self.mail_btn.setEnabled(False)
-        self._log("Sonuç maili gönderiliyor...")
-        isci = isciler.FonksiyonIscisi(yedekleme.sonuc_maili_gonder, self.firma, sonuclar)
-        isci.bitti.connect(lambda r: (self.mail_btn.setEnabled(True), self._mail_banner_goster(*r)))
-        isci.hata.connect(lambda h: (self.mail_btn.setEnabled(True),
-                                     self._mail_banner_goster("atlandi", h)))
-        isciler.baslat(self, isci)
 
     def _otomatige_ekle(self):
         secimler = [self.secimler[i] for i, s in self.sonuclar.items() if s["basari"]]

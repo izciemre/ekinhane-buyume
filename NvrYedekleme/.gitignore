@@ -5,11 +5,8 @@ build/surum_bilgisi.txt
 __pycache__/
 .venv/
 .pytest_cache/
-# gizli: derlemede üretilen mail varsayılanları
-nvr_yedekleme/_gomulu.py
 # çalışma verileri (geliştirme sırasında proje klasörüne yazılır)
 nvr_yedekler/
-mail_kuyrugu/
 nvr_yapilandirma.json
 nvr_yapilandirma.json.tmp
 kamera_sifreleri.json
