@@ -1,4 +1,4 @@
-name: NVR Yedekleme - Windows exe
+name: NVR Yedekleme - Windows Setup
 
 on:
   push:
@@ -35,7 +35,7 @@ jobs:
       - name: Testler
         run: python -m pytest -q tests
 
-      - name: Derle
+      - name: Uygulamayı derle
         run: |
           python build/surum_bilgisi.py
           pyinstaller --noconfirm --clean NVR_Yedekleme.spec
@@ -43,18 +43,43 @@ jobs:
       - name: Exe açılış testi (arayüzsüz)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath dist\NVR_Yedekleme.exe -ArgumentList "--otomatik","--veri","$env:RUNNER_TEMP\nvr_test" -PassThru -Wait
-          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\nvr_test\hata_kaydi.log"; exit 1 }
+          $p = Start-Process -FilePath dist\NVR_Yedekleme\NVR_Yedekleme.exe -ArgumentList "--otomatik","--veri","$env:RUNNER_TEMP\nvr_test" -PassThru -Wait
           Get-Content "$env:RUNNER_TEMP\nvr_test\hata_kaydi.log"
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Setup oluştur (Inno Setup)
+        shell: pwsh
+        run: |
+          $surum = (Select-String -Path nvr_yedekleme\__init__.py -Pattern 'SURUM = "([\d.]+)"').Matches[0].Groups[1].Value
+          "SURUM=$surum" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress | Out-Null
+            $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          & $iscc "/DSurum=$surum" build\kurulum.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Sessiz kurulum ve kaldırma testi
+        shell: pwsh
+        run: |
+          $setup = "dist\NVR_Yedekleme_Setup_$env:SURUM.exe"
+          Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          $exe = "$env:ProgramFiles\NVR Yedekleme\NVR_Yedekleme.exe"
+          if (-not (Test-Path $exe)) { Write-Error "Kurulum exe'yi yerleştirmedi"; exit 1 }
+          Start-Process "$env:ProgramFiles\NVR Yedekleme\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path $exe) { Write-Error "Kaldırma başarısız"; exit 1 }
+          Write-Host "Kurulum / kaldırma testi geçti"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NVR_Yedekleme
-          path: NvrYedekleme/dist/NVR_Yedekleme.exe
-          retention-days: 30
+          name: NVR_Yedekleme_Setup
+          path: NvrYedekleme/dist/NVR_Yedekleme_Setup_*.exe
+          retention-days: 90
 
       - name: Sürüm yayınla (nvr-v* etiketi)
         if: startsWith(github.ref, 'refs/tags/nvr-v')
         uses: softprops/action-gh-release@v2
         with:
-          files: NvrYedekleme/dist/NVR_Yedekleme.exe
+          files: NvrYedekleme/dist/NVR_Yedekleme_Setup_*.exe

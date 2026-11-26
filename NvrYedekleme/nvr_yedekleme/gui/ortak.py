@@ -2,10 +2,10 @@
 
 import os
 
-from PySide6.QtCore import QSize, Qt, QUrl
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
-                               QStyledItemDelegate, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
+                               QPushButton, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from . import tema
 
@@ -86,7 +86,7 @@ class Banner(QFrame):
 def rozet(metin, renk, zemin):
     e = QLabel(metin)
     e.setAlignment(Qt.AlignCenter)
-    e.setStyleSheet("background:%s;color:%s;border-radius:9px;padding:2px 9px;font-weight:600;"
+    e.setStyleSheet("background:%s;color:%s;border-radius:9px;padding:2px 9px;font-weight:700;"
                     "font-size:9pt;" % (zemin, renk))
     return e
 
@@ -120,10 +120,10 @@ class YerTutucuDelegesi(QStyledItemDelegate):
 
 
 class SifreDelegesi(YerTutucuDelegesi):
-    """Tabloda şifreyi ●●● olarak gösterir, düzenlerken gizli kutu açar."""
+    """Tabloda şifreyi ••• olarak gösterir, düzenlerken gizli kutu açar."""
 
     def displayText(self, deger, _yerel):
-        return "●" * min(len(str(deger)), 10) if deger else self.yer_tutucu
+        return "•" * min(len(str(deger)), 10) if deger else self.yer_tutucu
 
     def createEditor(self, ebeveyn, _secenek, _indeks):
         k = QLineEdit(ebeveyn)
@@ -157,3 +157,34 @@ def boyut_metni(bayt):
             return ("%.0f %s" if birim in ("B", "KB") else "%.1f %s") % (bayt, birim)
         bayt /= 1024.0
     return ""
+
+
+class EsnekSutunlar(QObject):
+    """Esnek sütunlar kalan genişliği paylaşır ama asla en küçük genişliğin altına inmez.
+
+    Ekran küçük / ölçekleme yüksekse sütunlar ezilmez; tablo yatay kaydırılabilir olur.
+    esnek: {sütun: en_küçük_genişlik}
+    """
+
+    def __init__(self, tablo, esnek):
+        super().__init__(tablo)
+        self.tablo, self.esnek = tablo, esnek
+        bas = tablo.horizontalHeader()
+        for s in esnek:
+            bas.setSectionResizeMode(s, QHeaderView.Fixed)
+        tablo.viewport().installEventFilter(self)
+        self.ayarla()
+
+    def eventFilter(self, nesne, olay):
+        if olay.type() == QEvent.Resize:
+            self.ayarla()
+        return False
+
+    def ayarla(self):
+        t = self.tablo
+        sabit = sum(t.columnWidth(s) for s in range(t.columnCount())
+                    if s not in self.esnek and not t.isColumnHidden(s))
+        kalan = t.viewport().width() - sabit
+        toplam_min = sum(self.esnek.values()) or 1
+        for s, en_az in self.esnek.items():
+            t.setColumnWidth(s, max(en_az, int(kalan * en_az / toplam_min)))

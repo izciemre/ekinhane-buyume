@@ -2,8 +2,10 @@
 
 Öncelik:
   1) Komut satırında --veri "<klasör>" verilmişse o (zamanlanmış görev bunu kullanır).
-  2) Exe'nin bulunduğu klasör yazılabilirse orası (taşınabilir kullanım, eski sürümle aynı).
-  3) Değilse  C:\\ProgramData\\NVR Yedekleme  (Windows) / ~/.nvr_yedekleme (diğer).
+  2) Setup ile kurulmuşsa (Program Files):  C:\\Users\\Public\\Documents\\NVR Yedekleme
+     — tüm kullanıcılar ve SYSTEM hesabı (otomatik görev) aynı klasörü kullanır.
+  3) Taşınabilir kullanımda exe'nin klasörü yazılabilirse orası.
+  4) Değilse ortak klasör (2. maddedeki).
 """
 
 import os
@@ -44,9 +46,15 @@ def _arguman_klasoru():
     return None
 
 
-def yedek_klasoru_alternatif():
+def kurulu_mu():
+    """Setup ile kurulduysa exe'nin yanında kaldırıcı (unins000.exe) bulunur."""
+    return getattr(sys, "frozen", False) and os.path.exists(
+        os.path.join(program_klasoru(), "unins000.exe"))
+
+
+def ortak_veri_klasoru():
     if sys.platform == "win32":
-        kok = os.environ.get("ProgramData") or r"C:\ProgramData"
+        kok = os.path.join(os.environ.get("PUBLIC") or r"C:\Users\Public", "Documents")
         return os.path.join(kok, "NVR Yedekleme")
     return os.path.join(os.path.expanduser("~"), ".nvr_yedekleme")
 
@@ -59,10 +67,10 @@ def veri_klasoru():
     if aday:
         os.makedirs(aday, exist_ok=True)
         _veri_klasoru = aday
-    elif _yazilabilir(program_klasoru()):
+    elif not kurulu_mu() and _yazilabilir(program_klasoru()):
         _veri_klasoru = program_klasoru()
     else:
-        _veri_klasoru = yedek_klasoru_alternatif()
+        _veri_klasoru = ortak_veri_klasoru()
         os.makedirs(_veri_klasoru, exist_ok=True)
     return _veri_klasoru
 

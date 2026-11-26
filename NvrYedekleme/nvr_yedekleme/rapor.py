@@ -72,7 +72,7 @@ class RaporSayfasi:
             for sutun in range(c1, c2 + 1):
                 self.ws.cell(row=satir, column=sutun).border = KENAR
 
-        yaz(r, "🔑 KAYIT CİHAZI GİRİŞİ", None, baslik=True)
+        yaz(r, "KAYIT CİHAZI GİRİŞİ", None, baslik=True)
         yaz(r + 1, "Kullanıcı", giris.get("kullanici", ""))
         yaz(r + 2, "Şifre", giris.get("sifre", ""))
 

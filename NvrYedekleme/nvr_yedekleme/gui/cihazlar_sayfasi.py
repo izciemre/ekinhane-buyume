@@ -181,8 +181,7 @@ class CihazlarSayfasi(QWidget):
                        (S_KADI, 96), (S_SIFRE, 96)]:
             bas.setSectionResizeMode(s, QHeaderView.Fixed)
             self.tablo.setColumnWidth(s, gen)
-        for s in (S_MODEL, S_AD, S_SN):
-            bas.setSectionResizeMode(s, QHeaderView.Stretch)
+        self._esnek = ortak.EsnekSutunlar(self.tablo, {S_MODEL: 175, S_AD: 130, S_SN: 180})
         self.tablo.verticalHeader().setDefaultSectionSize(36)
         self.tablo.itemChanged.connect(self._secim_degisti)
         self.yigin.addWidget(bos_kap)

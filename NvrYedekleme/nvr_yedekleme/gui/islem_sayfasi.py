@@ -59,8 +59,7 @@ class IslemSayfasi(QWidget):
         for s, g in [(0, 34), (1, 120), (2, 90), (5, 104), (6, 50), (7, 150)]:
             bas.setSectionResizeMode(s, QHeaderView.Fixed)
             self.tablo.setColumnWidth(s, g)
-        bas.setSectionResizeMode(3, QHeaderView.Stretch)
-        bas.setSectionResizeMode(4, QHeaderView.Stretch)
+        self._esnek = ortak.EsnekSutunlar(self.tablo, {3: 190, 4: 170})
         self.tablo.cellDoubleClicked.connect(self._cift_tik)
         bolucu.addWidget(self.tablo)
         self.log = QPlainTextEdit()
@@ -200,7 +199,7 @@ class IslemSayfasi(QWidget):
                 kd.addWidget(b)
             kd.addStretch(1)
             self.tablo.setCellWidget(i, 7, kap)
-            self._log("%s — ✓ tamamlandı: %d kamera, %d disk → %s"
+            self._log("%s — TAMAM: %d kamera, %d disk  |  klasör: %s"
                       % (sonuc["ip"], o.get("kamera", 0), o.get("disk", 0), sonuc["klasor"]))
             for e in sonuc["eksik"]:
                 self._log("%s — ! %s" % (sonuc["ip"], e))
@@ -209,7 +208,7 @@ class IslemSayfasi(QWidget):
             self.tablo.setItem(i, 4, self._hucre(sonuc["hata"], tema.KIRMIZI, True))
             self.tablo.item(i, 4).setToolTip(sonuc["hata"])
             self.tablo.removeCellWidget(i, 7)
-            self._log("%s — ✗ HATA: %s" % (sonuc["ip"], sonuc["hata"]))
+            self._log("%s — HATA: %s" % (sonuc["ip"], sonuc["hata"]))
         self._sayac_guncelle()
         self.cubuk.setValue(int(len(self.sonuclar) * 100 / max(len(self.secimler), 1)))
 

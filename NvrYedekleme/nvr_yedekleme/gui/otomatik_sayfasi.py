@@ -4,7 +4,7 @@ import sys
 
 from PySide6.QtCore import QTime
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QGridLayout, QHBoxLayout,
-                               QHeaderView, QLabel, QLineEdit, QSpinBox, QTableWidget,
+                               QHeaderView, QLabel, QLineEdit, QScrollArea, QSpinBox, QTableWidget,
                                QTableWidgetItem, QTimeEdit, QVBoxLayout, QWidget)
 
 from .. import yedekleme, yollar, zamanlayici
@@ -21,7 +21,10 @@ class OtomatikSayfasi(QWidget):
             "ilk açılışta yapılır.")
         dis = QVBoxLayout(self)
         dis.setContentsMargins(0, 0, 0, 0)
-        dis.addWidget(sayfa)
+        kaydirma = QScrollArea()
+        kaydirma.setWidgetResizable(True)
+        kaydirma.setWidget(sayfa)
+        dis.addWidget(kaydirma)
 
         self.yonetici_banner = ortak.Banner(
             "Zamanlanmış görevi kurmak / kaldırmak için yönetici yetkisi gerekir. Ayarları yine "
@@ -153,7 +156,7 @@ class OtomatikSayfasi(QWidget):
     def _rozet(self, metin, renk, zemin):
         self.gorev_rozet.setText(metin)
         self.gorev_rozet.setStyleSheet(
-            "background:%s;color:%s;border-radius:9px;padding:2px 9px;font-weight:600;"
+            "background:%s;color:%s;border-radius:9px;padding:2px 9px;font-weight:700;"
             "font-size:9pt;" % (zemin, renk))
 
     def _ipler(self):
@@ -217,7 +220,7 @@ class OtomatikSayfasi(QWidget):
         self.test_btn.setText("Şimdi Test Et")
         if sonuclar:
             basarili = sum(1 for s in sonuclar if s["basari"])
-            satirlar = ["%s %s  %s" % ("✓" if s["basari"] else "✗", s["ip"],
+            satirlar = ["%s  %s  %s" % ("[TAMAM]" if s["basari"] else "[HATA]", s["ip"],
                                       "" if s["basari"] else s["hata"]) for s in sonuclar]
             ortak.bilgi(self, "Test bitti", "%d/%d cihaz başarılı.\n\n%s" % (basarili, len(sonuclar), "\n".join(satirlar)))
 

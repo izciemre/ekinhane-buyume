@@ -16,33 +16,50 @@ bilgilerinin yedeğini alan Windows masaüstü uygulaması. Eski komut satırı 
 | **Aylık otomatik yedek** | Windows Görev Zamanlayıcı'ya SYSTEM olarak kaydedilir: oturum açık olmasa da çalışır, PC o gün kapalıysa açılışta telafi eder. Şifreler Windows DPAPI ile o bilgisayara özel şifrelenir. |
 | **Yedek geçmişi** | Alınmış tüm yedekler listelenir; Excel raporu / klasör tek tıkla açılır. |
 
+## Kurulum
+
+`NVR_Yedekleme_Setup_<sürüm>.exe` dosyasını çalıştırın → **İleri → İleri → Kur → Son**.
+
+- Program `C:\Program Files\NVR Yedekleme` klasörüne kurulur; masaüstü ve Başlat menüsü kısayolu oluşur.
+- Yedekler ve ayarlar tüm kullanıcıların erişebildiği **`C:\Users\Public\Documents\NVR Yedekleme`**
+  (Belgeler → Ortak Belgeler) klasörüne kaydedilir. Başlat menüsünde "Yedek Klasörü" kısayolu vardır.
+- Yeni sürüm kurulunca eskisinin üzerine güncellenir; ayarlar ve yedekler korunur.
+- **Ayarlar → Uygulamalar** (veya Denetim Masası → Program Kaldır) ile kaldırılabilir. Kaldırma
+  aylık otomatik görevi de siler, **yedekleri silmez**.
+- Windows 10 veya üstü (64-bit) gerekir. Setup imzasız olduğu için ilk açılışta SmartScreen uyarısı
+  çıkabilir: **Ek bilgi → Yine de çalıştır**.
+
 ## Kullanım
 
-1. `NVR_Yedekleme.exe`'yi yazılabilir bir klasöre koyup çalıştırın (kurulum gerekmez).
-2. **Cihazlar** → *Ağı Tara* (veya *IP ile Ekle*).
-3. Firma/lokasyon, kullanıcı adı ve şifreyi girin. Şifresi farklı cihaz varsa tablodaki
+1. **Cihazlar** → *Ağı Tara* (veya *IP ile Ekle*).
+2. Firma/lokasyon, kullanıcı adı ve şifreyi girin. Şifresi farklı cihaz varsa tablodaki
    Kullanıcı/Şifre hücresine çift tıklayın.
-4. *Seçilenleri Yedekle* → **Yedekleme** sayfasında ilerleme, sonuç ve log görünür.
-5. Her ay otomatik alınsın istiyorsanız *Aylık Otomatik Yedeğe Ekle* → gün/saat → *Kaydet ve Görevi Kur*
+3. *Seçilenleri Yedekle* → **Yedekleme** sayfasında ilerleme, sonuç ve log görünür.
+4. Her ay otomatik alınsın istiyorsanız *Aylık Otomatik Yedeğe Ekle* → gün/saat → *Kaydet ve Görevi Kur*
    (yönetici yetkisi ister; program gerekirse kendini yönetici olarak yeniden açar).
-
-Veriler exe'nin yanındaki klasöre yazılır (`nvr_yedekler\<firma>\<tarih>_<ip>\`). Exe yazılamayan
-bir yerdeyse (ör. Program Files) `C:\ProgramData\NVR Yedekleme` kullanılır.
 
 ## Her bilgisayarda aynı görünüm
 
-Arayüz Qt (PySide6) ile yazıldı; Fusion stili, sabit renk paleti ve kendi çizilen simgeler
-kullanılır. Windows 10/11, açık/koyu tema ve ekran ölçeği (DPI) fark etmeksizin aynı görünür.
-Exe tek dosyadır; Python veya başka bir şey kurmak gerekmez. **Windows 10 veya üstü** gerekir.
+- Arayüz Qt (PySide6) Fusion stiliyle, sabit renk paletiyle çizilir; Windows'un açık/koyu teması
+  veya sürümü görünümü değiştirmez.
+- **Yazı tipi (Noto Sans) uygulamanın içine gömülüdür**; bilgisayarda hangi yazı tiplerinin
+  kurulu olduğu önemli değildir. Tüm Türkçe karakterler bu yazı tipinde vardır; arayüzde yazı
+  tipinde olmayan hiçbir sembol kullanılmaz (testle kontrol edilir).
+- Simgeler kod ile çizilir (emoji / sistem simgesi yok).
+- %100, %125 ve %150 ekran ölçeklemesinde ve 1366×768 gibi küçük ekranlarda denenmiştir; pencere
+  ekrana sığacak boyutta açılır, tablo sütunları okunamayacak kadar daralmaz.
 
 ## Derleme
 
-Exe, GitHub Actions ile Windows üzerinde otomatik derlenir
+Setup, GitHub Actions ile Windows üzerinde otomatik üretilir
 (`.github/workflows/nvr-yedekleme.yml`): `NvrYedekleme/` altında her push'ta testler çalışır,
-exe üretilir ve **Actions → ilgili çalışma → Artifacts → NVR_Yedekleme** altından indirilir.
-`nvr-v4.0.0` gibi bir etiket push'lanırsa exe ayrıca bir GitHub Release'e eklenir.
+PyInstaller ile uygulama derlenir, Inno Setup ile kurulum dosyası oluşturulur ve sessiz
+kurulum/kaldırma testi yapılır. **Actions → ilgili çalışma → Artifacts → NVR_Yedekleme_Setup**
+altından indirilir. `nvr-v4.0.0` gibi bir etiket push'lanırsa Setup ayrıca bir GitHub Release'e eklenir.
 
 ### Elle derleme (Windows)
+
+Python 3.12 ve [Inno Setup 6](https://jrsoftware.org/isdl.php) kurulu olmalı:
 
 ```bat
 build\derle.bat
@@ -70,6 +87,8 @@ nvr_yedekleme/
   zamanlayici.py            Windows Görev Zamanlayıcı
   yollar.py                 veri klasörü
   gui/                      arayüz (PySide6)
+  gui/fontlar/              gömülü Noto Sans yazı tipleri (SIL OFL 1.1)
+build/kurulum.iss           Inno Setup kurulum betiği
 tests/                      sahte NVR sunucusu + testler
 ```
 

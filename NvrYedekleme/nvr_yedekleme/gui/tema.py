@@ -27,7 +27,8 @@ DAHUA_RENK = "#E11D48"
 HIK_RENK = "#0EA5E9"
 
 QSS = f"""
-* {{ font-family: "Segoe UI", "Noto Sans", Arial, sans-serif; font-size: 10pt; color: {METIN}; }}
+* {{ font-family: "@YAZI@"; font-size: 10pt; color: {METIN}; }}
+QLineEdit {{ lineedit-password-character: 8226; }}
 QMainWindow, QWidget#icerik {{ background: {ZEMIN}; }}
 QWidget#yanPanel {{ background: {LACIVERT}; }}
 QLabel#uygulamaAdi {{ color: white; font-size: 14pt; font-weight: 700; }}
@@ -37,10 +38,10 @@ QPushButton#nav {{
     padding: 10px 14px; border-radius: 8px; font-size: 10.5pt;
 }}
 QPushButton#nav:hover {{ background: rgba(255,255,255,0.08); color: white; }}
-QPushButton#nav:checked {{ background: {MAVI}; color: white; font-weight: 600; }}
+QPushButton#nav:checked {{ background: {MAVI}; color: white; font-weight: 700; }}
 QLabel#sayfaBaslik {{ font-size: 17pt; font-weight: 700; color: {LACIVERT}; }}
 QLabel#sayfaAlt {{ color: {METIN_SOLUK}; }}
-QLabel#kartBaslik {{ font-size: 11pt; font-weight: 600; color: {LACIVERT}; }}
+QLabel#kartBaslik {{ font-size: 11pt; font-weight: 700; color: {LACIVERT}; }}
 QLabel#soluk {{ color: {METIN_SOLUK}; }}
 QLabel#bos {{ color: {METIN_SOLUK}; font-size: 11pt; }}
 QFrame#kart {{ background: {KART}; border: 1px solid {KENARLIK}; border-radius: 10px; }}
@@ -54,7 +55,7 @@ QPushButton {{
 QPushButton:hover {{ background: #EEF2F8; border-color: #C3CCDA; }}
 QPushButton:pressed {{ background: #E2E8F0; }}
 QPushButton:disabled {{ color: #A0AEC0; background: #F7F8FA; }}
-QPushButton#birincil {{ background: {VURGU}; color: white; border: 1px solid {VURGU}; font-weight: 600; }}
+QPushButton#birincil {{ background: {VURGU}; color: white; border: 1px solid {VURGU}; font-weight: 700; }}
 QPushButton#birincil:hover {{ background: {VURGU_KOYU}; }}
 QPushButton#birincil:disabled {{ background: #93B4F5; border-color: #93B4F5; color: #EEF3FE; }}
 QPushButton#tehlike {{ color: {KIRMIZI}; }}
@@ -80,14 +81,14 @@ QSpinBox::down-arrow, QTimeEdit::down-arrow {{ image: url(@OK_ASAGI@); width: 10
 QComboBox::drop-down {{ border: none; width: 24px; }}
 QComboBox::down-arrow {{ image: url(@OK_ASAGI@); width: 10px; height: 10px; }}
 QComboBox QAbstractItemView {{ background: white; border: 1px solid {KENARLIK}; selection-background-color: {MAVI_ACIK}; selection-color: {METIN}; }}
-QPlainTextEdit#log {{ font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 9pt; background: #0F172A; color: #CBD5E1; border-radius: 8px; }}
+QPlainTextEdit#log {{ font-family: "@MONO@"; font-size: 9pt; background: #0F172A; color: #CBD5E1; border-radius: 8px; }}
 QTableWidget {{
     background: white; border: 1px solid {KENARLIK}; border-radius: 8px;
     gridline-color: #EEF1F5; selection-background-color: {MAVI_ACIK}; selection-color: {METIN};
     alternate-background-color: #FAFBFD;
 }}
 QHeaderView::section {{
-    background: #F1F4F9; color: {METIN_SOLUK}; font-weight: 600; border: none;
+    background: #F1F4F9; color: {METIN_SOLUK}; font-weight: 700; border: none;
     border-bottom: 1px solid {KENARLIK}; padding: 7px 6px;
 }}
 QTableWidget::item {{ padding: 4px; }}
@@ -115,11 +116,31 @@ def uygula(app):
                       (QPalette.PlaceholderText, "#94A3B8")]:
         p.setColor(rol, QColor(renk))
     app.setPalette(p)
-    font = QFont("Segoe UI", 10)
+    yazi, mono = yazi_tiplerini_yukle()
+    font = QFont(yazi, 10)
     font.setStyleHint(QFont.SansSerif)
+    font.setHintingPreference(QFont.PreferNoHinting)  # DPI'dan bağımsız aynı metin genişliği
     app.setFont(font)
     yukari, asagi = _ok_resimleri()
-    app.setStyleSheet(QSS.replace("@OK_YUKARI@", yukari).replace("@OK_ASAGI@", asagi))
+    app.setStyleSheet(QSS.replace("@OK_YUKARI@", yukari).replace("@OK_ASAGI@", asagi)
+                      .replace("@YAZI@", yazi).replace("@MONO@", mono))
+
+
+def yazi_tiplerini_yukle():
+    """Uygulamaya gömülü Noto Sans yazı tiplerini yükler (sistem yazı tipine bağımlılık yok)."""
+    import os
+    from PySide6.QtGui import QFontDatabase
+    klasor = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fontlar")
+    aileler = {}
+    if os.path.isdir(klasor):
+        for ad in sorted(os.listdir(klasor)):
+            if ad.lower().endswith(".ttf"):
+                kimlik = QFontDatabase.addApplicationFont(os.path.join(klasor, ad))
+                for aile in QFontDatabase.applicationFontFamilies(kimlik):
+                    aileler[aile] = True
+    yazi = "Noto Sans" if "Noto Sans" in aileler else "Segoe UI"
+    mono = "Noto Sans Mono" if "Noto Sans Mono" in aileler else "Consolas"
+    return yazi, mono
 
 
 def _ok_resimleri():

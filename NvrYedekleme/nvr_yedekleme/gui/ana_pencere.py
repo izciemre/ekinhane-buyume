@@ -24,8 +24,13 @@ class AnaPencere(QMainWindow):
         super().__init__()
         self.setWindowTitle("%s v%s — Dahua & Hikvision" % (UYGULAMA_ADI, SURUM))
         self.setWindowIcon(tema.uygulama_simgesi())
-        self.setMinimumSize(1060, 680)
-        self.resize(1240, 780)
+        self.setMinimumSize(980, 600)
+        # Ekrana sığacak açılış boyutu (küçük ekran / yüksek ölçeklemede taşmasın)
+        ekran = QApplication.primaryScreen().availableGeometry() if QApplication.primaryScreen() else None
+        gen, yuk = 1240, 780
+        if ekran:
+            gen, yuk = min(gen, ekran.width() - 40), min(yuk, ekran.height() - 60)
+        self.resize(max(gen, 980), max(yuk, 600))
 
         merkez = QWidget()
         yatay = QHBoxLayout(merkez)
@@ -137,6 +142,17 @@ class AnaPencere(QMainWindow):
             return
         olay.accept()
 
+    def arka_plan_islerini_durdur(self, sure_ms=4000):
+        """Kapanışta çalışan iş parçacıklarına dur de ve kısa süre bekle."""
+        from PySide6.QtCore import QThread
+        for sayfa in [self] + list(self.sayfalar.values()):
+            for is_parcacigi, isci in list(sayfa.__dict__.get("_isciler", [])):
+                isci.iptal.set()
+                is_parcacigi.quit()
+        for is_parcacigi in self.findChildren(QThread):
+            if is_parcacigi.isRunning():
+                is_parcacigi.wait(sure_ms)
+
 
 def calistir():
     if sys.platform == "win32":
@@ -158,4 +174,10 @@ def calistir():
         if i + 1 < len(sys.argv) and sys.argv[i + 1] in pencere.sayfalar:
             pencere.sayfa_ac(sys.argv[i + 1])
     pencere.show()
-    return app.exec()
+    app.aboutToQuit.connect(pencere.arka_plan_islerini_durdur)
+    kod = app.exec()
+    # Hâlâ süren bir ağ isteği varsa Qt'nin kapanışta çökmesini önlemek için doğrudan çık.
+    import logging
+    import os
+    logging.shutdown()
+    os._exit(kod)
