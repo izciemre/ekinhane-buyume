@@ -2,11 +2,11 @@ name: NVR Yedekleme - Windows Setup
 
 on:
   push:
+    branches:
+      - master
     paths:
       - "NvrYedekleme/**"
       - ".github/workflows/nvr-yedekleme.yml"
-    tags:
-      - "nvr-v*"
   workflow_dispatch:
 
 permissions:
@@ -77,9 +77,3 @@ jobs:
           name: NVR_Yedekleme_Setup
           path: NvrYedekleme/dist/NVR_Yedekleme_Setup_*.exe
           retention-days: 90
-
-      - name: Sürüm yayınla (nvr-v* etiketi)
-        if: startsWith(github.ref, 'refs/tags/nvr-v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: NvrYedekleme/dist/NVR_Yedekleme_Setup_*.exe
