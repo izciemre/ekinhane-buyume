@@ -34,6 +34,8 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
+; Kurulum bitince Windows simge önbelleğini yeniler (eski masaüstü ikonu kalmasın)
+ChangesAssociations=yes
 RestartApplications=no
 VersionInfoVersion={#Surum}
 VersionInfoDescription={#UygAd} Kurulum
@@ -52,10 +54,10 @@ Name: "{commondocs}\{#UygAd}"; Permissions: users-modify
 Source: "..\dist\NVR_Yedekleme\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\{#UygAd}"; Filename: "{app}\{#UygExe}"
+Name: "{group}\{#UygAd}"; Filename: "{app}\{#UygExe}"; IconFilename: "{app}\{#UygExe}"
 Name: "{group}\Yedek Klasörü"; Filename: "{commondocs}\{#UygAd}"
 Name: "{group}\{#UygAd} Kaldır"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#UygAd}"; Filename: "{app}\{#UygExe}"; Tasks: masaustu
+Name: "{autodesktop}\{#UygAd}"; Filename: "{app}\{#UygExe}"; IconFilename: "{app}\{#UygExe}"; Tasks: masaustu
 
 [Run]
 Filename: "{app}\{#UygExe}"; Description: "{#UygAd} uygulamasını başlat"; Flags: nowait postinstall skipifsilent

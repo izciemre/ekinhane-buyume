@@ -1,9 +1,9 @@
-"""Ana pencere: sol menü + sayfalar."""
+"""Ana pencere: üst sekme çubuğu + sayfalar."""
 
 import sys
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, QMainWindow,
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow,
                                QPushButton, QStackedWidget, QStatusBar, QVBoxLayout, QWidget)
 
 from .. import MARKA, SURUM, UYGULAMA_ADI, yedekleme
@@ -34,35 +34,37 @@ class AnaPencere(QMainWindow):
         self.resize(max(gen, 980), max(yuk, 600))
 
         merkez = QWidget()
-        yatay = QHBoxLayout(merkez)
-        yatay.setContentsMargins(0, 0, 0, 0)
-        yatay.setSpacing(0)
+        dikey = QVBoxLayout(merkez)
+        dikey.setContentsMargins(0, 0, 0, 0)
+        dikey.setSpacing(0)
         self.setCentralWidget(merkez)
 
-        # sol panel
-        yan = QWidget()
-        yan.setObjectName("yanPanel")
-        yan.setFixedWidth(220)
-        yd = QVBoxLayout(yan)
-        yd.setContentsMargins(14, 18, 14, 14)
-        yd.setSpacing(4)
-        logo_satir = QHBoxLayout()
+        # üst çubuk: logo + marka | sekmeler ................. sürüm
+        ust = QWidget()
+        ust.setObjectName("ustCubuk")
+        ust.setFixedHeight(56)
+        ud = QHBoxLayout(ust)
+        ud.setContentsMargins(20, 0, 20, 0)
+        ud.setSpacing(0)
         logo = QLabel()
-        pm = tema.uygulama_simgesi_pixmap(80)
+        pm = tema.uygulama_simgesi_pixmap(56)
         pm.setDevicePixelRatio(2.0)
         logo.setPixmap(pm)
-        logo_satir.addWidget(logo)
-        ad = QVBoxLayout()
-        ad.setSpacing(0)
-        a1 = QLabel("NVR Yedekleme")
-        a1.setObjectName("uygulamaAdi")
-        a2 = QLabel("%s  •  Dahua & Hikvision" % MARKA)
-        a2.setObjectName("uygulamaAlt")
-        ad.addWidget(a1)
-        ad.addWidget(a2)
-        logo_satir.addLayout(ad, 1)
-        yd.addLayout(logo_satir)
-        yd.addSpacing(22)
+        ud.addWidget(logo)
+        ud.addSpacing(10)
+        marka = QLabel(MARKA)
+        marka.setObjectName("marka")
+        ud.addWidget(marka)
+        ud.addSpacing(8)
+        ad = QLabel("NVR Yedekleme")
+        ad.setObjectName("uygulamaAdi")
+        ud.addWidget(ad)
+        ud.addSpacing(22)
+        ayrac = QFrame()
+        ayrac.setObjectName("ayrac")
+        ayrac.setFixedSize(1, 22)
+        ud.addWidget(ayrac)
+        ud.addSpacing(10)
 
         self.yigin = QStackedWidget()
         self.cihazlar = CihazlarSayfasi()
@@ -77,28 +79,24 @@ class AnaPencere(QMainWindow):
         self.nav = {}
         grup = QButtonGroup(self)
         grup.setExclusive(True)
-        for anahtar, metin, simge_adi in SAYFALAR:
-            b = QPushButton("  " + metin)
+        for anahtar, metin, _simge_adi in SAYFALAR:
+            b = QPushButton(metin)
             b.setObjectName("nav")
             b.setCheckable(True)
-            b.setIcon(tema.simge(simge_adi, "#C7D2E8", 18))
-            b.setIconSize(QSize(18, 18))
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda _=False, k=anahtar: self.sayfa_ac(k))
             grup.addButton(b)
-            yd.addWidget(b)
+            ud.addWidget(b)
             self.nav[anahtar] = b
             self.yigin.addWidget(self.sayfalar[anahtar])
-        yd.addStretch(1)
-        alt = QLabel("v%s" % SURUM)
+        ud.addStretch(1)
+        alt = QLabel("Dahua & Hikvision  ·  v%s" % SURUM)
         alt.setObjectName("uygulamaAlt")
-        yd.addWidget(alt)
-        yatay.addWidget(yan)
-        yatay.addWidget(self.yigin, 1)
+        ud.addWidget(alt)
+        dikey.addWidget(ust)
+        dikey.addWidget(self.yigin, 1)
 
         self.durum = QStatusBar()
-        self.durum.setStyleSheet("QStatusBar{background:white;border-top:1px solid %s;color:%s;}"
-                                 % (tema.KENARLIK, tema.METIN_SOLUK))
         self.setStatusBar(self.durum)
 
         self.cihazlar.yedekleme_istendi.connect(self._yedekle)

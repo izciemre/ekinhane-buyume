@@ -7,97 +7,117 @@ böylece Windows 10 ve 11'de birebir aynı görünür.
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
 
-LACIVERT = "#1F3864"
-MAVI = "#2E5C8A"
-MAVI_ACIK = "#D9E2F3"
-VURGU = "#2563EB"
-VURGU_KOYU = "#1D4ED8"
-ZEMIN = "#F3F5F9"
+# Tasarım dili: sıcak taş (Tailwind "stone") nötrler + tek marka vurgusu (TISE mercanı).
+# Birincil butonlar koyu; mercan yalnızca seçili sekme, ilerleme, odak ve vurgu çizgisinde.
+LACIVERT = "#1C1917"      # stone-900 — başlıklar / üst çubuk (ad geriye uyum için korunuyor)
+MAVI = "#44403C"          # stone-700 — buton simgeleri
+MAVI_ACIK = "#FFE4EA"     # seçim zemini (mercanın açık tonu)
+VURGU = "#EF2F5E"         # TISE mercanı
+VURGU_KOYU = "#D41F4C"
+ZEMIN = "#F5F5F4"         # stone-100
 KART = "#FFFFFF"
-KENARLIK = "#DCE1EA"
-METIN = "#1E293B"
-METIN_SOLUK = "#64748B"
-YESIL = "#16A34A"
-YESIL_ACIK = "#DCFCE7"
+KENARLIK = "#E7E5E4"      # stone-200
+KENARLIK_KOYU = "#D6D3D1" # stone-300
+METIN = "#1C1917"
+METIN_SOLUK = "#78716C"   # stone-500
+UST_CUBUK = "#1C1917"
+UST_METIN = "#A8A29E"     # stone-400
+YESIL = "#059669"
+YESIL_ACIK = "#D1FAE5"
 SARI = "#B45309"
 SARI_ACIK = "#FEF3C7"
 KIRMIZI = "#DC2626"
 KIRMIZI_ACIK = "#FEE2E2"
-DAHUA_RENK = "#E11D48"
-HIK_RENK = "#0EA5E9"
+DAHUA_RENK = "#EA580C"
+HIK_RENK = "#0284C7"
 
 QSS = f"""
 * {{ font-family: "@YAZI@"; font-size: 10pt; color: {METIN}; }}
 QLineEdit {{ lineedit-password-character: 8226; }}
 QMainWindow, QWidget#icerik {{ background: {ZEMIN}; }}
-QWidget#yanPanel {{ background: {LACIVERT}; }}
-QLabel#uygulamaAdi {{ color: white; font-size: 14pt; font-weight: 700; }}
-QLabel#uygulamaAlt {{ color: #A9B8D6; font-size: 9pt; }}
+
+/* üst çubuk */
+QWidget#ustCubuk {{ background: {UST_CUBUK}; }}
+QLabel#marka {{ color: white; font-size: 12pt; font-weight: 700; letter-spacing: 1px; }}
+QLabel#uygulamaAdi {{ color: {UST_METIN}; font-size: 10pt; }}
+QLabel#uygulamaAlt {{ color: #78716C; font-size: 8.5pt; }}
+QFrame#ayrac {{ background: #44403C; }}
 QPushButton#nav {{
-    background: transparent; color: #C7D2E8; border: none; text-align: left;
-    padding: 10px 14px; border-radius: 8px; font-size: 10.5pt;
+    background: transparent; color: {UST_METIN}; border: none; border-radius: 0;
+    border-bottom: 2px solid transparent; padding: 0 14px; min-height: 52px; font-size: 10pt;
 }}
-QPushButton#nav:hover {{ background: rgba(255,255,255,0.08); color: white; }}
-QPushButton#nav:checked {{ background: {MAVI}; color: white; font-weight: 700; }}
-QLabel#sayfaBaslik {{ font-size: 17pt; font-weight: 700; color: {LACIVERT}; }}
+QPushButton#nav:hover {{ color: white; }}
+QPushButton#nav:checked {{ color: white; border-bottom: 2px solid {VURGU}; }}
+
+/* sayfa başlığı */
+QFrame#baslikCizgi {{ background: {VURGU}; border: none; }}
+QLabel#sayfaBaslik {{ font-size: 18pt; font-weight: 700; color: {METIN}; letter-spacing: -0.3px; }}
 QLabel#sayfaAlt {{ color: {METIN_SOLUK}; }}
-QLabel#kartBaslik {{ font-size: 11pt; font-weight: 700; color: {LACIVERT}; }}
+QLabel#kartBaslik {{ font-size: 10.5pt; font-weight: 700; color: {METIN}; }}
 QLabel#soluk {{ color: {METIN_SOLUK}; }}
 QLabel#bos {{ color: {METIN_SOLUK}; font-size: 11pt; }}
-QFrame#kart {{ background: {KART}; border: 1px solid {KENARLIK}; border-radius: 10px; }}
-QFrame#banner {{ background: {SARI_ACIK}; border: 1px solid #FCD34D; border-radius: 8px; }}
-QFrame#bannerHata {{ background: {KIRMIZI_ACIK}; border: 1px solid #FCA5A5; border-radius: 8px; }}
-QFrame#bannerOk {{ background: {YESIL_ACIK}; border: 1px solid #86EFAC; border-radius: 8px; }}
+QFrame#kart {{ background: {KART}; border: 1px solid {KENARLIK}; border-radius: 8px; }}
+QFrame#banner {{ background: {SARI_ACIK}; border: none; border-left: 3px solid #F59E0B; border-radius: 4px; }}
+QFrame#bannerHata {{ background: {KIRMIZI_ACIK}; border: none; border-left: 3px solid {KIRMIZI}; border-radius: 4px; }}
+QFrame#bannerOk {{ background: {YESIL_ACIK}; border: none; border-left: 3px solid {YESIL}; border-radius: 4px; }}
+
+/* butonlar: ikincil beyaz, birincil koyu */
 QPushButton {{
-    background: white; border: 1px solid {KENARLIK}; border-radius: 7px;
+    background: white; border: 1px solid {KENARLIK_KOYU}; border-radius: 6px;
     padding: 7px 14px; min-height: 18px;
 }}
-QPushButton:hover {{ background: #EEF2F8; border-color: #C3CCDA; }}
-QPushButton:pressed {{ background: #E2E8F0; }}
-QPushButton:disabled {{ color: #A0AEC0; background: #F7F8FA; }}
-QPushButton#birincil {{ background: {VURGU}; color: white; border: 1px solid {VURGU}; font-weight: 700; }}
-QPushButton#birincil:hover {{ background: {VURGU_KOYU}; }}
-QPushButton#birincil:disabled {{ background: #93B4F5; border-color: #93B4F5; color: #EEF3FE; }}
+QPushButton:hover {{ background: #FAFAF9; border-color: #A8A29E; }}
+QPushButton:pressed {{ background: {KENARLIK}; }}
+QPushButton:disabled {{ color: #A8A29E; background: #FAFAF9; border-color: {KENARLIK}; }}
+QPushButton#birincil {{ background: {METIN}; color: white; border: 1px solid {METIN}; font-weight: 700; }}
+QPushButton#birincil:hover {{ background: #44403C; border-color: #44403C; }}
+QPushButton#birincil:pressed {{ background: #0C0A09; }}
+QPushButton#birincil:disabled {{ background: #D6D3D1; border-color: #D6D3D1; color: #F5F5F4; }}
 QPushButton#tehlike {{ color: {KIRMIZI}; }}
 QPushButton#tehlike:hover {{ background: {KIRMIZI_ACIK}; border-color: #FCA5A5; }}
+
+/* giriş alanları */
 QLineEdit, QSpinBox, QTimeEdit, QComboBox, QPlainTextEdit {{
-    background: white; border: 1px solid {KENARLIK}; border-radius: 7px; padding: 6px 8px;
+    background: white; border: 1px solid {KENARLIK_KOYU}; border-radius: 6px; padding: 6px 8px;
     selection-background-color: {VURGU};
 }}
 QLineEdit:focus, QSpinBox:focus, QTimeEdit:focus, QComboBox:focus {{ border: 1px solid {VURGU}; }}
 QSpinBox, QTimeEdit {{ padding: 6px 26px 6px 8px; }}
 QSpinBox::up-button, QTimeEdit::up-button {{
     subcontrol-origin: border; subcontrol-position: top right; width: 22px;
-    border-left: 1px solid {KENARLIK}; border-top-right-radius: 7px; background: #F8FAFC;
+    border-left: 1px solid {KENARLIK}; border-top-right-radius: 6px; background: #FAFAF9;
 }}
 QSpinBox::down-button, QTimeEdit::down-button {{
     subcontrol-origin: border; subcontrol-position: bottom right; width: 22px;
-    border-left: 1px solid {KENARLIK}; border-bottom-right-radius: 7px; background: #F8FAFC;
+    border-left: 1px solid {KENARLIK}; border-bottom-right-radius: 6px; background: #FAFAF9;
 }}
 QSpinBox::up-button:hover, QTimeEdit::up-button:hover,
-QSpinBox::down-button:hover, QTimeEdit::down-button:hover {{ background: #EEF2F8; }}
+QSpinBox::down-button:hover, QTimeEdit::down-button:hover {{ background: {ZEMIN}; }}
 QSpinBox::up-arrow, QTimeEdit::up-arrow {{ image: url(@OK_YUKARI@); width: 10px; height: 10px; }}
 QSpinBox::down-arrow, QTimeEdit::down-arrow {{ image: url(@OK_ASAGI@); width: 10px; height: 10px; }}
 QComboBox::drop-down {{ border: none; width: 24px; }}
 QComboBox::down-arrow {{ image: url(@OK_ASAGI@); width: 10px; height: 10px; }}
 QComboBox QAbstractItemView {{ background: white; border: 1px solid {KENARLIK}; selection-background-color: {MAVI_ACIK}; selection-color: {METIN}; }}
-QPlainTextEdit#log {{ font-family: "@MONO@"; font-size: 9pt; background: #0F172A; color: #CBD5E1; border-radius: 8px; }}
+QPlainTextEdit#log {{ font-family: "@MONO@"; font-size: 9pt; background: #1C1917; color: #D6D3D1; border: none; border-radius: 6px; padding: 10px; }}
+
+/* tablolar: zeminsiz başlık, ince çizgiler */
 QTableWidget {{
     background: white; border: 1px solid {KENARLIK}; border-radius: 8px;
-    gridline-color: #EEF1F5; selection-background-color: {MAVI_ACIK}; selection-color: {METIN};
-    alternate-background-color: #FAFBFD;
+    gridline-color: #F5F5F4; selection-background-color: {MAVI_ACIK}; selection-color: {METIN};
+    alternate-background-color: #FAFAF9;
 }}
 QHeaderView::section {{
-    background: #F1F4F9; color: {METIN_SOLUK}; font-weight: 700; border: none;
-    border-bottom: 1px solid {KENARLIK}; padding: 7px 6px;
+    background: white; color: {METIN_SOLUK}; font-weight: 700; font-size: 8.5pt; border: none;
+    border-bottom: 1px solid {KENARLIK_KOYU}; padding: 8px 6px;
 }}
 QTableWidget::item {{ padding: 4px; }}
-QProgressBar {{ background: #E2E8F0; border: none; border-radius: 5px; height: 10px; text-align: center; color: transparent; }}
-QProgressBar::chunk {{ background: {VURGU}; border-radius: 5px; }}
+QProgressBar {{ background: {KENARLIK}; border: none; border-radius: 2px; max-height: 4px; text-align: center; color: transparent; }}
+QProgressBar::chunk {{ background: {VURGU}; border-radius: 2px; }}
 QCheckBox {{ spacing: 7px; }}
 QScrollArea {{ border: none; background: transparent; }}
-QToolTip {{ background: {LACIVERT}; color: white; border: none; padding: 5px; }}
+QToolTip {{ background: {METIN}; color: white; border: none; padding: 5px 8px; }}
 QTabWidget::pane {{ border: none; }}
+QStatusBar {{ background: white; border-top: 1px solid {KENARLIK}; color: {METIN_SOLUK}; }}
 """
 
 
@@ -109,11 +129,11 @@ def uygula(app):
         pass
     p = QPalette()
     for rol, renk in [(QPalette.Window, ZEMIN), (QPalette.WindowText, METIN), (QPalette.Base, KART),
-                      (QPalette.AlternateBase, "#FAFBFD"), (QPalette.Text, METIN),
+                      (QPalette.AlternateBase, "#FAFAF9"), (QPalette.Text, METIN),
                       (QPalette.Button, KART), (QPalette.ButtonText, METIN),
                       (QPalette.Highlight, VURGU), (QPalette.HighlightedText, "#FFFFFF"),
                       (QPalette.ToolTipBase, LACIVERT), (QPalette.ToolTipText, "#FFFFFF"),
-                      (QPalette.PlaceholderText, "#94A3B8")]:
+                      (QPalette.PlaceholderText, "#A8A29E")]:
         p.setColor(rol, QColor(renk))
     app.setPalette(p)
     yazi, mono = yazi_tiplerini_yukle()

@@ -38,7 +38,7 @@ class OtomatikSayfasi(QWidget):
         # durum kartı
         durum_kart, dd = ortak.kart("Durum")
         satir = QHBoxLayout()
-        self.gorev_rozet = ortak.rozet("…", tema.METIN_SOLUK, "#E2E8F0")
+        self.gorev_rozet = ortak.rozet("…", tema.METIN_SOLUK, tema.KENARLIK)
         self.gorev_metin = QLabel("")
         self.gorev_metin.setObjectName("soluk")
         satir.addWidget(QLabel("Zamanlanmış görev:"))
@@ -134,7 +134,7 @@ class OtomatikSayfasi(QWidget):
 
     def _gorev_durumu(self):
         if sys.platform != "win32":
-            self._rozet("Windows değil", tema.METIN_SOLUK, "#E2E8F0")
+            self._rozet("Windows değil", tema.METIN_SOLUK, tema.KENARLIK)
             self.gorev_metin.setText("Zamanlanmış görev yalnızca Windows'ta kullanılabilir.")
             return
         var, cikti = zamanlayici.durum()

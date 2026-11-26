@@ -2,7 +2,8 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QTableWidget,
+from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QSizePolicy,
+                               QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .. import yedekleme
@@ -58,22 +59,25 @@ class LokasyonlarSayfasi(QWidget):
         self.bos.setObjectName("bos")
         self.bos.setAlignment(Qt.AlignCenter)
         self.bos.setWordWrap(True)
-        d.addWidget(self.bos)
+        d.addWidget(self.bos, 1)
         yenile.clicked.connect(self.yenile)
 
     def _kutu(self, sayi, etiket, renk):
         w = QWidget()
         w.setObjectName("ozetKutu")
-        w.setStyleSheet("QWidget#ozetKutu{background:white;border:1px solid %s;border-radius:10px;}"
+        w.setStyleSheet("QWidget#ozetKutu{background:white;border:1px solid %s;border-radius:8px;}"
                         % tema.KENARLIK)
+        w.setMinimumWidth(170)
+        w.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         v = QVBoxLayout(w)
-        v.setContentsMargins(16, 12, 16, 12)
-        s = QLabel(str(sayi))
-        s.setStyleSheet("font-size:22pt;font-weight:700;color:%s;" % renk)
+        v.setContentsMargins(18, 14, 18, 14)
+        v.setSpacing(2)
         e = QLabel(etiket)
         e.setObjectName("soluk")
-        v.addWidget(s)
+        s = QLabel(str(sayi))
+        s.setStyleSheet("font-size:22pt;font-weight:700;color:%s;" % renk)
         v.addWidget(e)
+        v.addWidget(s)
         return w
 
     def yenile(self):
