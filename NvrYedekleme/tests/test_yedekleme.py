@@ -205,3 +205,56 @@ def test_ping_satir_cozumle():
     assert satir_cozumle("Request timed out.") == ("hata", None)
     assert satir_cozumle("192.168.1.1 yanıtı: Hedef ana bilgisayara ulaşılamıyor.") == ("hata", None)
     assert satir_cozumle("Pinging 10.0.0.5 with 32 bytes of data:") == (None, None)
+
+
+def test_sirali_ip_ve_kimlik():
+    from nvr_yedekleme import ip_degistir as ipd
+    assert ipd.sirali_ipler("192.168.1.100", 4, dolu={"192.168.1.101", "192.168.1.103"}) == [
+        "192.168.1.100", "192.168.1.102", "192.168.1.104", "192.168.1.105"]
+    try:
+        ipd.sirali_ipler("192.168.1.253", 3)
+        assert False, "ağ dışına taşmalıydı"
+    except ipd.IpHatasi:
+        pass
+    assert ipd.ayni_agda("192.168.1.50", "192.168.1.1", "255.255.255.0")
+    assert not ipd.ayni_agda("192.168.2.50", "192.168.1.1", "255.255.255.0")
+    a = kesif.Cihaz("Hikvision", "10.0.0.5", mac="C0-56-E3-AA-BB-CC")
+    b = kesif.Cihaz("Dahua", "10.0.0.5", mac="3c:ef:8c:11:22:33")
+    assert a.anahtar != b.anahtar and a.anahtar == "mac:c056e3aabbcc"
+    bulunan = {}
+    kesif.hik_isle(b'<ProbeMatch><IPv4Address>10.0.0.6</IPv4Address><IPv4SubnetMask>255.255.0.0'
+                   b'</IPv4SubnetMask><IPv4Gateway>10.0.0.1</IPv4Gateway><MAC>bb</MAC></ProbeMatch>',
+                   ("10.0.0.6", 37020), bulunan)
+    assert bulunan["bb"].maske == "255.255.0.0" and bulunan["bb"].gecit == "10.0.0.1"
+
+
+def test_ip_degistir_dahua_ve_hik():
+    from nvr_yedekleme import ip_degistir as ipd
+    for marka, mac in (("Dahua", "3c:ef:8c:11:22:33"), ("Hikvision", "C0-56-E3-AA-BB-CC")):
+        sunucu, port = sahte_nvr.baslat(marka)
+        try:
+            cihaz = kesif.Cihaz(marka, "127.0.0.1", http_port=port, mac=mac)
+            durum, _ = ipd.ip_degistir(cihaz, "admin", "x", "192.168.1.150", "255.255.255.0",
+                                       "192.168.1.1", dogrula_sure=0)
+            assert durum == "uygulandi"
+            yontem, yol, govde = sunucu.istekler[-1]
+            if marka == "Dahua":
+                assert "Network.eth0.IPAddress=192.168.1.150" in yol
+                assert "Network.eth0.DhcpEnable=false" in yol
+            else:
+                assert yontem == "PUT" and yol.endswith("/interfaces/1/ipAddress")
+                assert b"<ipAddress>192.168.1.150</ipAddress>" in govde
+                assert b"<addressingType>static</addressingType>" in govde
+                assert b"hikvision.com" in govde  # ad alanı korunmalı
+            # Başka MAC'li cihaz (IP çakışması) → hiçbir şey değiştirilmemeli
+            once = len(sunucu.istekler)
+            yanlis = kesif.Cihaz(marka, "127.0.0.1", http_port=port, mac="11:22:33:44:55:66")
+            try:
+                ipd.ip_degistir(yanlis, "admin", "x", "192.168.1.151", "255.255.255.0",
+                                "192.168.1.1", dogrula_sure=0)
+                assert False, "çakışmada durmalıydı"
+            except ipd.IpHatasi as h:
+                assert "başka bir cihaz" in str(h)
+            assert len(sunucu.istekler) == once
+        finally:
+            sunucu.shutdown()

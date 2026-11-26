@@ -11,7 +11,7 @@ from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPalette
 # Birincil butonlar koyu; mercan yalnızca seçili sekme, ilerleme, odak ve vurgu çizgisinde.
 LACIVERT = "#1C1917"      # stone-900 — başlıklar / üst çubuk (ad geriye uyum için korunuyor)
 MAVI = "#44403C"          # stone-700 — buton simgeleri
-MAVI_ACIK = "#FFE4EA"     # seçim zemini (mercanın açık tonu)
+MAVI_ACIK = "#E7E5E4"     # seçim zemini (stone-200; kırmızı çakışma satırıyla karışmasın)
 VURGU = "#EF2F5E"         # TISE mercanı
 VURGU_KOYU = "#D41F4C"
 ZEMIN = "#F5F5F4"         # stone-100
@@ -267,6 +267,11 @@ def simge(ad, renk="#FFFFFF", boyut=20):
     elif ad == "ara":  # büyüteç
         p.drawEllipse(QPointF(10.5, 10.5), 6, 6)
         p.drawLine(QPointF(15, 15), QPointF(20, 20))
+    elif ad == "ag":  # bağlı üç düğüm (ağ / IP)
+        p.drawRoundedRect(QRectF(9, 3, 6, 5), 1, 1)
+        p.drawRoundedRect(QRectF(3, 16, 6, 5), 1, 1); p.drawRoundedRect(QRectF(15, 16, 6, 5), 1, 1)
+        p.drawLine(QPointF(12, 8), QPointF(12, 12)); p.drawLine(QPointF(6, 12), QPointF(18, 12))
+        p.drawLine(QPointF(6, 12), QPointF(6, 16)); p.drawLine(QPointF(18, 12), QPointF(18, 16))
     elif ad == "ping":  # yayılan sinyal
         p.setBrush(QColor(renk)); p.drawEllipse(QPointF(12, 15), 1.8, 1.8); p.setBrush(Qt.NoBrush)
         p.drawArc(QRectF(7, 10, 10, 10), 30 * 16, 120 * 16)

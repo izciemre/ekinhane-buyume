@@ -28,7 +28,8 @@ KAMERA_DESENI = re.compile(r"\b(IPC|ITC|SD|PTZ|VTO|VTH|VTS)\b|\bi?DS-2[A-Z]|\bDH
 
 class Cihaz:
     def __init__(self, marka, ip, model="", sn="", ad="", http_port=80, sinif="",
-                 disk_sayisi=None, kanal_sayisi=None, mac="", elle_eklendi=False):
+                 disk_sayisi=None, kanal_sayisi=None, mac="", elle_eklendi=False, maske="",
+                 gecit=""):
         self.marka = marka
         self.ip = ip
         self.model = model
@@ -40,6 +41,18 @@ class Cihaz:
         self.kanal_sayisi = kanal_sayisi
         self.mac = mac
         self.elle_eklendi = elle_eklendi  # IP ile elle eklenenler yedeklenmek istenir
+        self.maske = maske   # alt ağ maskesi (keşiften)
+        self.gecit = gecit   # varsayılan ağ geçidi (keşiften)
+
+    @property
+    def anahtar(self):
+        """Cihazı IP'den bağımsız tanımlar (aynı IP'li iki cihaz = IP çakışması)."""
+        mac = mac_normal(self.mac)
+        if mac:
+            return "mac:" + mac
+        if self.sn:
+            return "sn:" + self.sn.strip().upper()
+        return "ip:" + self.ip
 
     @property
     def kayit_cihazi(self):
@@ -65,6 +78,12 @@ class Cihaz:
         if self.sn:
             parca.append("SN:%s" % self.sn)
         return "  ".join(parca)
+
+
+def mac_normal(mac):
+    """'C0-56-E3-AA-BB-CC' / 'c0:56:e3:aa:bb:cc' → 'c056e3aabbcc'"""
+    temiz = re.sub(r"[^0-9a-fA-F]", "", mac or "").lower()
+    return temiz if len(temiz) == 12 and temiz != "000000000000" else ""
 
 
 def ip_sirasi(cihaz):
@@ -151,7 +170,8 @@ def dahua_isle(veri, adres, bulunan):
     bilgi = json.loads(metin).get("params", {}).get("deviceInfo", {})
     if not bilgi:
         return
-    ip = bilgi.get("IPv4Address", {}).get("IPAddress") or adres[0]
+    ag = bilgi.get("IPv4Address", {}) or {}
+    ip = ag.get("IPAddress") or adres[0]
     try:
         port = int(bilgi.get("HttpPort") or 80)
     except (TypeError, ValueError):
@@ -159,7 +179,7 @@ def dahua_isle(veri, adres, bulunan):
     bulunan[bilgi.get("mac") or ip] = Cihaz(
         marka="Dahua", ip=ip, model=bilgi.get("DeviceType", ""), sn=bilgi.get("SerialNo", ""),
         ad=bilgi.get("MachineName", ""), http_port=port, sinif=bilgi.get("DeviceClass", ""),
-        mac=bilgi.get("mac", ""))
+        mac=bilgi.get("mac", ""), maske=ag.get("SubnetMask", ""), gecit=ag.get("DefaultGateway", ""))
 
 
 def dahua_tara(sure=TARAMA_SURESI, iptal=None):
@@ -214,7 +234,8 @@ def hik_isle(veri, _adres, bulunan):
     bulunan[deger("MAC") or ip] = Cihaz(
         marka="Hikvision", ip=ip, model=deger("DeviceDescription"), sn=deger("DeviceSN"),
         ad=deger("DeviceName"), http_port=port, disk_sayisi=sayi("DiskNumber"),
-        kanal_sayisi=sayi("DigitalChannelNum"), mac=deger("MAC"))
+        kanal_sayisi=sayi("DigitalChannelNum"), mac=deger("MAC"), maske=deger("IPv4SubnetMask"),
+        gecit=deger("IPv4Gateway"))
 
 
 def hik_tara(sure=TARAMA_SURESI, iptal=None):

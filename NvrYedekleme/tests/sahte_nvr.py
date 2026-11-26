@@ -47,8 +47,26 @@ HIK = {
 
 class _Isleyici(BaseHTTPRequestHandler):
     tablo = {}
+    istekler = []  # (yöntem, yol, gövde) — IP değiştirme testleri için
+
+    def _yaz(self, metin):
+        veri = metin.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(veri)))
+        self.end_headers()
+        self.wfile.write(veri)
+
+    def do_PUT(self):  # noqa: N802
+        govde = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.istekler.append(("PUT", self.path, govde))
+        self._yaz('<ResponseStatus><statusCode>1</statusCode><statusString>OK</statusString>'
+                  '</ResponseStatus>')
 
     def do_GET(self):  # noqa: N802
+        if "action=setConfig" in self.path:
+            self.istekler.append(("GET", self.path, b""))
+            self._yaz("OK\r\n")
+            return
         govde = self.tablo.get(self.path)
         if govde is None:
             self.send_response(404); self.end_headers(); return
@@ -63,7 +81,8 @@ class _Isleyici(BaseHTTPRequestHandler):
 
 
 def baslat(marka):
-    sinif = type("I", (_Isleyici,), {"tablo": DAHUA if marka == "Dahua" else HIK})
+    sinif = type("I", (_Isleyici,), {"tablo": DAHUA if marka == "Dahua" else HIK, "istekler": []})
     sunucu = ThreadingHTTPServer(("127.0.0.1", 0), sinif)
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+    sunucu.istekler = sinif.istekler
     return sunucu, sunucu.server_address[1]

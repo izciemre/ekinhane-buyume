@@ -3,14 +3,14 @@
 import ipaddress
 
 from PySide6.QtCore import QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices
+from PySide6.QtGui import QBrush, QColor, QDesktopServices, QIcon
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                                QFormLayout, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QMenu, QProgressBar, QSpinBox, QStackedLayout, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .. import kesif, yedekleme
-from . import isciler, ortak, ping_penceresi, tema
+from . import ip_dialog, isciler, ortak, ping_penceresi, tema
 
 SUTUNLAR = ["", "Marka", "IP Adresi", "Port", "Model", "Cihaz Adı", "Seri No", "Tür",
             "Kullanıcı", "Şifre"]
@@ -131,9 +131,9 @@ class CihazlarSayfasi(QWidget):
         # --- araç çubuğu
         arac = QHBoxLayout()
         self.tara_btn = ortak.buton("Ağı Tara", "tarama", "birincil")
-        self.tara_btn.setMinimumWidth(130)
+        self.tara_btn.setMinimumWidth(112)
         self.ekle_btn = ortak.buton("IP ile Ekle", "ekle")
-        self.sifre_btn = ortak.buton("Toplu Şifre Gir", "kalkan",
+        self.sifre_btn = ortak.buton("Toplu Şifre", "kalkan",
                                      ipucu="Seçili her cihaza ayrı kullanıcı adı/şifre girin ve test edin")
         self.sifre_btn.clicked.connect(self.toplu_sifre)
         self.ping_btn = ortak.buton("Ping", "ping",
@@ -143,6 +143,10 @@ class CihazlarSayfasi(QWidget):
         self.web_btn = ortak.buton("Web'de Aç", "web",
                                    ipucu="Seçili satırdaki cihazın web arayüzünü tarayıcıda açar")
         self.web_btn.clicked.connect(self.webde_ac)
+        self.ipdeg_btn = ortak.buton("IP Değiştir", "ag",
+                                     ipucu="Tablodan seçili cihaz(lar)ın IP adresini değiştirir.\n"
+                                           "Birden çok satır seçerseniz (Ctrl/Shift) sıralı IP verir.")
+        self.ipdeg_btn.clicked.connect(self.ip_degistir)
         self.tumu = QCheckBox("Kameraları ve diğer cihazları da göster")
         self.tumu.toggled.connect(self._filtrele)
         self.arama = QLineEdit()
@@ -152,11 +156,13 @@ class CihazlarSayfasi(QWidget):
         self.arama.setMaximumWidth(380)
         self.arama.addAction(tema.simge("ara", tema.METIN_SOLUK, 16), QLineEdit.LeadingPosition)
         self.arama.textChanged.connect(self._filtrele)
+        arac.setSpacing(8)
         arac.addWidget(self.tara_btn)
         arac.addWidget(self.ekle_btn)
         arac.addWidget(self.sifre_btn)
         arac.addWidget(self.ping_btn)
         arac.addWidget(self.web_btn)
+        arac.addWidget(self.ipdeg_btn)
         arac.addStretch(1)
         arac.addWidget(self.arama, 1)
         d.addLayout(arac)
@@ -166,6 +172,10 @@ class CihazlarSayfasi(QWidget):
         self.tarama_cubugu.setFixedHeight(4)
         self.tarama_cubugu.hide()
         d.addWidget(self.tarama_cubugu)
+
+        self.cakisma_banner = ortak.Banner("", "hata")
+        self.cakisma_banner.hide()
+        d.addWidget(self.cakisma_banner)
 
         # --- tablo + boş durum
         yigin_kap = QWidget()
@@ -191,7 +201,7 @@ class CihazlarSayfasi(QWidget):
         self.tablo.setItemDelegateForColumn(S_KADI, ortak.YerTutucuDelegesi(self.tablo))
         bas = self.tablo.horizontalHeader()
         bas.setHighlightSections(False)
-        for s, gen in [(S_SEC, 34), (S_MARKA, 96), (S_IP, 120), (S_PORT, 56), (S_TUR, 108),
+        for s, gen in [(S_SEC, 34), (S_MARKA, 96), (S_IP, 150), (S_PORT, 56), (S_TUR, 108),
                        (S_KADI, 96), (S_SIFRE, 96)]:
             bas.setSectionResizeMode(s, QHeaderView.Fixed)
             self.tablo.setColumnWidth(s, gen)
@@ -249,8 +259,9 @@ class CihazlarSayfasi(QWidget):
         return h
 
     def cihaz_ekle(self, cihaz, secili=None):
-        for i, c in enumerate(self.cihazlar):  # aynı IP varsa güncelle
-            if c.ip == cihaz.ip:
+        for i, c in enumerate(self.cihazlar):  # aynı cihaz (MAC/seri no) varsa güncelle
+            if c.anahtar == cihaz.anahtar or (c.ip == cihaz.ip and "ip:" in (c.anahtar[:3],
+                                                                             cihaz.anahtar[:3])):
                 self.cihazlar[i] = cihaz
                 self._satir_yaz(i, cihaz, secili)
                 return
@@ -294,6 +305,48 @@ class CihazlarSayfasi(QWidget):
         self.tablo.blockSignals(False)
         self._filtrele()
         self._secim_degisti()
+        self.cakismalari_isaretle()
+
+    def cakismalari_isaretle(self):
+        """Aynı IP'yi kullanan cihazları (ve bu bilgisayarın IP'sini) kırmızı gösterir."""
+        if not hasattr(self, "_yerel_ipler"):
+            self._yerel_ipler = kesif.yerel_ipler()
+        sayac = {}
+        for c in self.cihazlar:
+            sayac[c.ip] = sayac.get(c.ip, 0) + 1
+        cakisan = {}
+        for c in self.cihazlar:
+            if sayac[c.ip] > 1:
+                cakisan[c.ip] = "%d cihaz" % sayac[c.ip]
+            elif c.ip in self._yerel_ipler:
+                cakisan[c.ip] = "bu bilgisayarın IP'si"
+        self.tablo.blockSignals(True)
+        zemin = QBrush(QColor(tema.KIRMIZI_ACIK))
+        for satir, c in enumerate(self.cihazlar):
+            neden = cakisan.get(c.ip)
+            for sutun in range(self.tablo.columnCount()):
+                h = self.tablo.item(satir, sutun)
+                if h:
+                    h.setBackground(zemin if neden else QBrush())
+            ip_h = self.tablo.item(satir, S_IP)
+            if ip_h is None:
+                continue
+            f = ip_h.font()
+            f.setBold(bool(neden))
+            ip_h.setFont(f)
+            ip_h.setForeground(QColor(tema.KIRMIZI) if neden else QBrush())
+            if neden:
+                ip_h.setIcon(tema.simge("hata", tema.KIRMIZI, 13))
+                ip_h.setToolTip("IP çakışması: %s" % neden)
+            elif ip_h.toolTip().startswith("IP çakışması"):
+                ip_h.setIcon(QIcon())
+                ip_h.setToolTip("")
+        self.tablo.blockSignals(False)
+        if cakisan:
+            self.cakisma_banner.etiket.setText(
+                "<b>IP çakışması:</b> %s — kırmızı satıra sağ tıklayıp IP'yi değiştirin."
+                % ", ".join("%s (%s)" % (ip, n) for ip, n in sorted(cakisan.items())))
+        self.cakisma_banner.setVisible(bool(cakisan))
 
     def _filtrele(self):
         aranan = self.arama.text().strip().lower()
@@ -345,6 +398,7 @@ class CihazlarSayfasi(QWidget):
         self.tara_btn.setEnabled(True)
         self.tara_btn.setText("Yeniden Tara" if bulunanlar or self.cihazlar else "Ağı Tara")
         self.tarama_cubugu.hide()
+        self._yerel_ipler = kesif.yerel_ipler()
         for c in bulunanlar:
             self.cihaz_ekle(c)
         if not bulunanlar and not self.cihazlar:
@@ -402,14 +456,64 @@ class CihazlarSayfasi(QWidget):
         satir = self.tablo.rowAt(konum.y())
         if satir < 0 or satir >= len(self.cihazlar):
             return
-        self.tablo.selectRow(satir)
+        if satir not in self._secili_satirlar_tablo():
+            self.tablo.selectRow(satir)
         c = self.cihazlar[satir]
         menu = QMenu(self)
         menu.addAction(tema.simge("ping", tema.MAVI, 16), "Ping at (sürekli)  —  %s" % c.ip,
                        lambda: self.ping_at(satir))
         menu.addAction(tema.simge("web", tema.MAVI, 16), "Web'de aç",
                        lambda: self.webde_ac(satir))
+        menu.addSeparator()
+        secili = self._secili_satirlar_tablo()
+        if len(secili) > 1 and satir in secili:
+            menu.addAction(tema.simge("ag", tema.MAVI, 16),
+                           "Seçili %d cihaza sıralı IP ver" % len(secili),
+                           lambda: self.ip_degistir(secili))
+        else:
+            menu.addAction(tema.simge("ag", tema.MAVI, 16), "IP adresini değiştir",
+                           lambda: self.ip_degistir([satir]))
         menu.exec(self.tablo.viewport().mapToGlobal(konum))
+
+    def _secili_satirlar_tablo(self):
+        """Tabloda (Ctrl/Shift ile) vurgulanmış görünür satırlar, tablo sırasıyla."""
+        return sorted({i.row() for i in self.tablo.selectionModel().selectedRows()
+                       if not self.tablo.isRowHidden(i.row()) and i.row() < len(self.cihazlar)})
+
+    def _kimlik(self, satir):
+        kadi = self.tablo.item(satir, S_KADI).text().strip() or self.kadi.text().strip() or "admin"
+        sifre = self.tablo.item(satir, S_SIFRE).text() or self.sifre.text()
+        return kadi, sifre
+
+    def ip_degistir(self, satirlar=None):
+        if not satirlar or isinstance(satirlar, bool):
+            satirlar = self._secili_satirlar_tablo()
+            if not satirlar and self._aktif_satir() is not None:
+                satirlar = [self._aktif_satir()]
+        if not satirlar:
+            ortak.uyari(self, "Cihaz seçilmedi",
+                        "IP'sini değiştirmek istediğiniz cihazı tablodan seçin.\nSıralı IP vermek için "
+                        "Ctrl veya Shift ile birden çok satır seçin.")
+            return
+        isler = []
+        for s in satirlar:
+            c = self.cihazlar[s]
+            c.http_port = self._port(s)
+            kadi, sifre = self._kimlik(s)
+            isler.append((s, c, kadi, sifre))
+        secilenler = {id(c) for _s, c, _k, _p in isler}
+        dolu = {c.ip for c in self.cihazlar if id(c) not in secilenler}
+        dolu |= getattr(self, "_yerel_ipler", set()) or kesif.yerel_ipler()
+        dlg = ip_dialog.IpDegistirDialog(isler, dolu, self)
+        dlg.exec()
+        if dlg.degisenler:
+            self.tablo.blockSignals(True)
+            for s in dlg.degisenler:
+                self.tablo.item(s, S_IP).setText(self.cihazlar[s].ip)
+            self.tablo.blockSignals(False)
+            self.cakismalari_isaretle()
+            if hasattr(self.window(), "durum_yaz"):
+                self.window().durum_yaz("%d cihazın IP adresi değiştirildi." % len(dlg.degisenler))
 
     def ip_ekle(self):
         dlg = IpEkleDialog(self)
@@ -434,7 +538,7 @@ class CihazlarSayfasi(QWidget):
         if sifresiz:
             if ortak.soru(self, "Şifre gerekli",
                           "Şu cihazlar için şifre yok:\n  %s\n\nHer cihaza ayrı şifre girmek için "
-                          "'Toplu Şifre Gir' penceresini açayım mı?\n(Hayır derseniz üstteki ortak "
+                          "'Toplu Şifre' penceresini açayım mı?\n(Hayır derseniz üstteki ortak "
                           "şifre / tablo hücresini kullanabilirsiniz.)" % "\n  ".join(sifresiz)):
                 self.toplu_sifre()
             else:
