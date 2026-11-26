@@ -65,12 +65,14 @@ jobs:
         run: |
           $setup = "dist\NVR_Yedekleme_Setup_$env:SURUM.exe"
           Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
-          $exe = "$env:ProgramFiles\NVR Yedekleme\NVR_Yedekleme.exe"
-          if (-not (Test-Path $exe)) { Write-Error "Kurulum exe'yi yerleştirmedi"; exit 1 }
-          Start-Process "$env:ProgramFiles\NVR Yedekleme\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
+          $kurulumDir = Join-Path $env:ProgramFiles "TISE NVR Yedekleme"
+          $exe = Join-Path $kurulumDir "NVR_Yedekleme.exe"
+          if (-not (Test-Path $exe)) { Write-Error "Kurulum exe'yi yerlestirmedi: $exe"; exit 1 }
+          $unins = Join-Path $kurulumDir "unins000.exe"
+          Start-Process $unins -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
           Start-Sleep -Seconds 3
-          if (Test-Path $exe) { Write-Error "Kaldırma başarısız"; exit 1 }
-          Write-Host "Kurulum / kaldırma testi geçti"
+          if (Test-Path $exe) { Write-Error "Kaldirma basarisiz"; exit 1 }
+          Write-Host "Kurulum / kaldirma testi gecti"
 
       - uses: actions/upload-artifact@v4
         with:
