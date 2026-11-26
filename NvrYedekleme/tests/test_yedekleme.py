@@ -109,3 +109,71 @@ def test_erisilemeyen_cihaz_hizli_hata():
     sonuc = yedekleme.bir_cihazi_yedekle(kesif.Cihaz("Hikvision", "127.0.0.1", http_port=port), "a", "b")
     assert not sonuc["basari"] and "bağlanılamadı" in sonuc["hata"]
     assert time.time() - bas < 5
+
+
+def test_saglik_kontrol_ve_pdf():
+    from nvr_yedekleme import analiz
+    import os as _os
+    sonuc, _ = _yedekle("Dahua")
+    veri = sonuc["veri"]
+    # 1 kamera bağlı değil (0.0.0.0 slotu atlanır, 3 kameradan biri Unconnect)
+    en_kotu, uyarilar = analiz.saglik_ozeti(veri)
+    assert any("bağlı değil" in m for _o, m in uyarilar)
+    # PDF üretildi mi
+    assert sonuc.get("pdf") and _os.path.exists(sonuc["pdf"]) and _os.path.getsize(sonuc["pdf"]) > 1000
+    assert sonuc.get("saglik") in ("hata", "uyari", "bilgi")
+    # veri.json kaydedildi mi
+    assert _os.path.exists(_os.path.join(sonuc["klasor"], "veri.json"))
+
+
+def test_karsilastir():
+    from nvr_yedekleme import analiz
+    import copy
+    a, _ = _yedekle("Dahua")
+    eski = copy.deepcopy(a["veri"])
+    yeni = copy.deepcopy(a["veri"])
+    # bir kamera çıkar, birinin IP'sini değiştir, firmware değiştir
+    yeni["kameralar"].pop()
+    yeni["kameralar"][0]["IP Adresi"] = "10.0.0.99"
+    yeni["sistem"] = [(k, "9.9.9" if k == "Yazılım Sürümü" else v) for k, v in yeni["sistem"]]
+    fark = analiz.karsilastir(eski, yeni)
+    turler = [t for t, _ in fark]
+    assert "cikar" in turler and "degis" in turler
+    assert any("10.0.0.99" in m for _t, m in fark)
+
+
+def test_kimlik_defteri():
+    c = kesif.Cihaz("Dahua", "192.168.5.10", mac="AA:BB:CC:11:22:33")
+    yedekleme.cihaz_kimligi_kaydet(c, "operator", "GizliParola!")
+    kadi, sifre = yedekleme.cihaz_kimligi_al(c)
+    assert kadi == "operator" and sifre == "GizliParola!"
+    # düz metin dosyada görünmemeli
+    assert "GizliParola!" not in open(yollar.config_yolu(), encoding="utf-8").read()
+    # MAC aynıysa IP değişse de bulunur
+    c2 = kesif.Cihaz("Dahua", "192.168.5.250", mac="AA:BB:CC:11:22:33")
+    assert yedekleme.cihaz_kimligi_al(c2)[1] == "GizliParola!"
+    yedekleme.cihaz_kimligi_sil(c)
+    assert yedekleme.cihaz_kimligi_al(c) == (None, None)
+
+
+def test_saklama_temizlik():
+    import os as _os
+    firma_kok = _os.path.join(yollar.yedek_kok(), "SaklamaTest")
+    _os.makedirs(firma_kok, exist_ok=True)
+    ip = "192.168.9.9"
+    for g in range(1, 6):  # 5 yedek: 2026-01-0X
+        _os.makedirs(_os.path.join(firma_kok, "2026-01-0%d_1000_%s" % (g, ip)), exist_ok=True)
+    yedekleme.saklama_kaydet(adet=2, gun=0)
+    silinen = yedekleme.eski_yedekleri_temizle(firma_kok, ip)
+    kalan = [d for d in _os.listdir(firma_kok) if ip in d]
+    assert silinen == 3 and len(kalan) == 2
+    assert "2026-01-05_1000_%s" % ip in kalan  # en yeniler kalır
+    yedekleme.saklama_kaydet(adet=0, gun=0)  # kapat
+
+
+def test_lokasyon_ozeti():
+    ozet = yedekleme.lokasyon_ozeti()
+    assert isinstance(ozet, list)
+    assert any(o["firma"] == "Test Firma" for o in ozet)
+    for o in ozet:
+        assert o["cihaz_sayisi"] >= 1 and o["son_yedek"] is not None

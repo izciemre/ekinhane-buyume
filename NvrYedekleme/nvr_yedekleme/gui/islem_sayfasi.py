@@ -105,8 +105,9 @@ class IslemSayfasi(QWidget):
     def calisiyor_mu(self):
         return self.isci is not None
 
-    def baslat(self, firma, secimler):
+    def baslat(self, firma, secimler, hatirla=True):
         self.firma, self.secimler, self.sonuclar = firma, secimler, {}
+        self.hatirla = hatirla
         self.tablo.setRowCount(0)
         self.log.clear()
         for i, (c, kadi, _s) in enumerate(secimler):
@@ -190,19 +191,35 @@ class IslemSayfasi(QWidget):
             kd = QHBoxLayout(kap)
             kd.setContentsMargins(4, 0, 4, 0)
             kd.setSpacing(4)
-            for ad, ipucu, yol in (("excel", "Excel raporunu aç", sonuc["rapor"]),
-                                   ("klasor", "Yedek klasörünü aç", sonuc["klasor"])):
+            dugmeler = [("excel", "Excel raporunu aç", sonuc["rapor"])]
+            if sonuc.get("pdf"):
+                dugmeler.append(("islem", "PDF raporunu aç", sonuc["pdf"]))
+            dugmeler.append(("klasor", "Yedek klasörünü aç", sonuc["klasor"]))
+            for ad, ipucu, yol in dugmeler:
                 b = ortak.buton("", ad, ipucu=ipucu)
-                b.setFixedSize(34, 30)
+                b.setFixedSize(32, 30)
                 b.setStyleSheet("padding:0; min-height:0;")
                 b.clicked.connect(lambda _=False, y=yol: ortak.dosya_ac(y))
                 kd.addWidget(b)
             kd.addStretch(1)
             self.tablo.setCellWidget(i, 7, kap)
+            # Sağlık durumunu durum hücresinin ipucuna ekle
+            uyarilar = sonuc.get("uyarilar", [])
+            onemli = [m for o, m in uyarilar if o in ("hata", "uyari")]
+            if onemli:
+                mevcut = self.tablo.item(i, 4).toolTip()
+                self.tablo.item(i, 4).setToolTip((mevcut + "\n\n" if mevcut else "")
+                                                 + "Sağlık:\n• " + "\n• ".join(onemli))
             self._log("%s — TAMAM: %d kamera, %d disk  |  klasör: %s"
                       % (sonuc["ip"], o.get("kamera", 0), o.get("disk", 0), sonuc["klasor"]))
             for e in sonuc["eksik"]:
                 self._log("%s — ! %s" % (sonuc["ip"], e))
+            for o2, m in uyarilar:
+                if o2 in ("hata", "uyari"):
+                    self._log("%s — SAĞLIK (%s): %s" % (sonuc["ip"], o2.upper(), m))
+            if getattr(self, "hatirla", False):
+                cihaz, kadi, sifre = self.secimler[i]
+                yedekleme.cihaz_kimligi_kaydet(cihaz, kadi, sifre)
         else:
             self.tablo.setItem(i, 0, QTableWidgetItem(tema.simge("hata", tema.KIRMIZI, 16), ""))
             self.tablo.setItem(i, 4, self._hucre(sonuc["hata"], tema.KIRMIZI, True))

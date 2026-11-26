@@ -14,6 +14,12 @@ bilgilerinin yedeğini alan Windows masaüstü uygulaması. Eski komut satırı 
 | **Yedeklenen bilgiler** | Cihaz bilgisi (model, seri no, yazılım), ağ ayarları (NIC, bonding, DNS), ekli kameralar (IP, port, protokol, kullanıcı, durum; Hikvision'da şifre), diskler (kapasite, doluluk, sağlık), disk grupları, RAID. |
 | **Çıktılar** | `Rapor_<model>_<ip>.xlsx` (biçimli tek sayfa rapor), Dahua için NVR'a geri yüklenebilir `RemoteConfig_*.csv`, Hikvision için kamera CSV'si, `ham/` klasöründe cihazın ham yanıtları, hepsini içeren `Yedek_*.zip`. |
 | **Aylık otomatik yedek** | Windows Görev Zamanlayıcı'ya SYSTEM olarak kaydedilir: oturum açık olmasa da çalışır, PC o gün kapalıysa açılışta telafi eder. Şifreler Windows DPAPI ile o bilgisayara özel şifrelenir. |
+| **Çoklu şifre / şifre defteri** | Her cihazın şifresi farklıysa 'Toplu Şifre Gir' penceresinden alt alta girin ve cihaza bağlanarak test edin. Girilen şifreler bu bilgisayara özel şifrelenerek (DPAPI) hatırlanır; sonraki taramada otomatik dolu gelir. |
+| **Sağlık kontrolü** | Yedek sırasında otomatik denetim: bağlı olmayan kamera, arızalı/dolu disk, bozuk RAID. Sonuç ekranında ve PDF'te özetlenir. |
+| **PDF raporu** | Excel'in yanında müşteriye verilebilecek tek/çok sayfalık PDF (sağlık kutusu + cihaz/kamera/disk tabloları). |
+| **Yedek karşılaştırma** | Aynı cihazın iki yedeğini karşılaştırıp neyin değiştiğini gösterir: eklenen/çıkan kamera, IP değişikliği, firmware, disk sağlığı. |
+| **Lokasyonlar** | Tüm firma/lokasyonların son yedek durumu tek ekranda; uzun süredir yedek alınmayanlar işaretlenir. |
+| **Otomatik temizlik** | Her cihazda 'en çok N yedek tut' ve/veya 'M günden eskiyi sil' — disk dolmasın diye. |
 | **Yedek geçmişi** | Alınmış tüm yedekler listelenir; Excel raporu / klasör tek tıkla açılır. |
 
 ## Kurulum

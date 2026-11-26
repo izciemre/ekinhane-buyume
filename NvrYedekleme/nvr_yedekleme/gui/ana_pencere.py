@@ -12,11 +12,12 @@ from .ayarlar_sayfasi import AyarlarSayfasi
 from .cihazlar_sayfasi import CihazlarSayfasi
 from .gecmis_sayfasi import GecmisSayfasi
 from .islem_sayfasi import IslemSayfasi
+from .lokasyonlar_sayfasi import LokasyonlarSayfasi
 from .otomatik_sayfasi import OtomatikSayfasi
 
 SAYFALAR = [("cihazlar", "Cihazlar", "tarama"), ("islem", "Yedekleme", "islem"),
-            ("gecmis", "Yedek Geçmişi", "gecmis"), ("otomatik", "Otomatik Yedek", "otomatik"),
-            ("ayarlar", "Ayarlar", "ayarlar")]
+            ("gecmis", "Yedek Geçmişi", "gecmis"), ("lokasyonlar", "Lokasyonlar", "klasor"),
+            ("otomatik", "Otomatik Yedek", "otomatik"), ("ayarlar", "Ayarlar", "ayarlar")]
 
 
 class AnaPencere(QMainWindow):
@@ -67,10 +68,12 @@ class AnaPencere(QMainWindow):
         self.cihazlar = CihazlarSayfasi()
         self.islem = IslemSayfasi()
         self.gecmis = GecmisSayfasi()
+        self.lokasyonlar = LokasyonlarSayfasi()
         self.otomatik = OtomatikSayfasi()
         self.ayarlar = AyarlarSayfasi()
         self.sayfalar = {"cihazlar": self.cihazlar, "islem": self.islem, "gecmis": self.gecmis,
-                         "otomatik": self.otomatik, "ayarlar": self.ayarlar}
+                         "lokasyonlar": self.lokasyonlar, "otomatik": self.otomatik,
+                         "ayarlar": self.ayarlar}
         self.nav = {}
         grup = QButtonGroup(self)
         grup.setExclusive(True)
@@ -113,14 +116,14 @@ class AnaPencere(QMainWindow):
             sayfa.yenile()
         self.yigin.setCurrentWidget(sayfa)
 
-    def _yedekle(self, firma, secimler):
+    def _yedekle(self, firma, secimler, hatirla=True):
         if self.islem.calisiyor_mu():
             ortak.uyari(self, "Yedekleme sürüyor", "Önceki yedekleme bitmeden yenisi başlatılamaz.")
             self.sayfa_ac("islem")
             return
         self.cihazlar.mesgul(True)
         self.sayfa_ac("islem")
-        self.islem.baslat(firma, secimler)
+        self.islem.baslat(firma, secimler, hatirla)
         self.durum_yaz("%d cihaz yedekleniyor..." % len(secimler), 0)
 
     def _yedekleme_bitti(self):

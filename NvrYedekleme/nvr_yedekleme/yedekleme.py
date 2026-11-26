@@ -15,7 +15,7 @@ import zipfile
 
 import requests
 
-from . import guvenli_depo, yollar, zamanlayici
+from . import analiz, guvenli_depo, yollar, zamanlayici
 from .kesif import Cihaz
 from .rapor import rapor_yaz
 from .toplayicilar import DahuaToplayici, HikToplayici, dahua_ayristir, dahua_csv_yaz, hik_ayristir
@@ -52,6 +52,66 @@ def kamera_sifreleri_yukle():
 
 def kamera_sifreleri_kaydet(sifreler):
     guvenli_depo.yapilandirma_yaz(yollar.sifre_dosyasi(), sifreler)
+
+
+def _kimlik_anahtari(cihaz):
+    """Cihazı tanımak için sabit anahtar: MAC varsa MAC, yoksa IP."""
+    return ("mac:" + cihaz.mac.lower()) if getattr(cihaz, "mac", "") else ("ip:" + cihaz.ip)
+
+
+def cihaz_kimligi_kaydet(cihaz, kadi, sifre):
+    """Bir cihazın kullanıcı adı/şifresini bu bilgisayara özel şifreleyerek saklar."""
+    if not sifre:
+        return
+    config = config_oku()
+    defter = config.get("kimlikler")
+    if not isinstance(defter, dict):
+        defter = {}
+    defter[_kimlik_anahtari(cihaz)] = {
+        "ip": cihaz.ip, "mac": getattr(cihaz, "mac", ""), "kullanici": kadi or "admin",
+        "sifre": guvenli_depo.gizle(sifre)}
+    config["kimlikler"] = defter
+    config_yaz(config)
+
+
+def cihaz_kimligi_al(cihaz):
+    """Kayıtlı kullanıcı adı/şifreyi döndürür → (kadi, sifre) veya (None, None)."""
+    defter = config_oku().get("kimlikler")
+    if not isinstance(defter, dict):
+        return None, None
+    kayit = defter.get(_kimlik_anahtari(cihaz))
+    if not kayit and getattr(cihaz, "mac", ""):
+        kayit = next((v for v in defter.values() if v.get("ip") == cihaz.ip), None)
+    if not kayit:
+        return None, None
+    try:
+        return kayit.get("kullanici", "admin"), guvenli_depo.ac(kayit.get("sifre", ""))
+    except OSError:
+        return kayit.get("kullanici", "admin"), None
+
+
+def cihaz_kimligi_sil(cihaz):
+    config = config_oku()
+    defter = config.get("kimlikler")
+    if isinstance(defter, dict) and defter.pop(_kimlik_anahtari(cihaz), None) is not None:
+        config["kimlikler"] = defter
+        config_yaz(config)
+
+
+def kimlik_dogrula(cihaz, kadi, sifre):
+    """Cihaza bağlanıp kullanıcı adı/şifreyi doğrular → (basari, mesaj)."""
+    yol = ("/cgi-bin/magicBox.cgi?action=getSystemInfo" if cihaz.marka == "Dahua"
+           else "/ISAPI/System/deviceInfo")
+    try:
+        r = requests.get("http://%s:%s%s" % (cihaz.ip, cihaz.http_port, yol),
+                         auth=requests.auth.HTTPDigestAuth(kadi, sifre), timeout=8)
+        if r.status_code == 401:
+            return False, "Kullanıcı adı veya şifre hatalı"
+        if r.status_code == 200:
+            return True, "Bağlantı başarılı"
+        return False, "Cihaz beklenmedik yanıt verdi (HTTP %s)" % r.status_code
+    except requests.RequestException as hata:
+        return False, "Cihaza bağlanılamadı (%s)" % type(hata).__name__
 
 
 def klasoru_ziple(klasor, zip_yolu):
@@ -110,9 +170,24 @@ def bir_cihazi_yedekle(cihaz, kadi, sifre, firma="", kamera_sifreleri=None, iler
         model = dosya_adi_temizle(dict(veri.get("sistem", [])).get("Model", "") or cihaz.model
                                   or cihaz.marka)
 
-        bildir("Excel raporu oluşturuluyor...", 86)
+        # Ayrıştırılmış veri: sonradan karşılaştırma / PDF için
+        with open(os.path.join(klasor, "veri.json"), "w", encoding="utf-8") as dosya:
+            json.dump(veri, dosya, ensure_ascii=False, indent=2)
+
+        bildir("Excel raporu oluşturuluyor...", 85)
         rapor_yolu = os.path.join(klasor, "Rapor_%s_%s_%s.xlsx" % (model, cihaz.ip, damga))
         rapor_yaz(rapor_yolu, cihaz, veri, eksik, giris={"kullanici": kadi, "sifre": sifre})
+
+        pdf_yolu = ""
+        try:
+            bildir("PDF raporu oluşturuluyor...", 88)
+            from . import pdf_rapor
+            pdf_yolu = os.path.join(klasor, "Rapor_%s_%s_%s.pdf" % (model, cihaz.ip, damga))
+            pdf_rapor.pdf_yaz(pdf_yolu, cihaz, veri, firma,
+                              giris={"kullanici": kadi, "sifre": sifre})
+        except Exception:  # noqa: BLE001 — PDF isteğe bağlı, Excel zaten var
+            log.exception("PDF raporu oluşturulamadı: %s", cihaz.ip)
+            pdf_yolu = ""
 
         csv_yolu = ""
         if veri.get("kameralar"):
@@ -133,9 +208,11 @@ def bir_cihazi_yedekle(cihaz, kadi, sifre, firma="", kamera_sifreleri=None, iler
         zip_yolu = os.path.join(klasor, "Yedek_%s_%s.zip" % (model, damga))
         klasoru_ziple(klasor, zip_yolu)
 
+        en_kotu, uyarilar = analiz.saglik_ozeti(veri)
         sonuc.update({
-            "basari": True, "klasor": klasor, "rapor": rapor_yolu, "csv": csv_yolu,
-            "zip": zip_yolu, "eksik": eksik,
+            "basari": True, "klasor": klasor, "rapor": rapor_yolu, "pdf": pdf_yolu,
+            "csv": csv_yolu, "zip": zip_yolu, "eksik": eksik,
+            "saglik": en_kotu, "uyarilar": uyarilar,
             "ozet": {"model": dict(veri.get("sistem", [])).get("Model", "") or cihaz.model,
                      "kamera": len(veri.get("kameralar", [])),
                      "disk": len(veri.get("diskler", [])),
@@ -143,6 +220,7 @@ def bir_cihazi_yedekle(cihaz, kadi, sifre, firma="", kamera_sifreleri=None, iler
                                   if k.get("Bağlantı Durumu") == "Bağlı")},
             "veri": veri,
         })
+        eski_yedekleri_temizle(os.path.dirname(klasor), cihaz.ip)
         bildir("Yedek tamamlandı", 100)
     except PermissionError:
         sonuc["hata"] = "Kullanıcı adı veya şifre hatalı"
@@ -284,16 +362,123 @@ def yedek_gecmisi():
         except ValueError:
             continue
         rapor = next((os.path.join(klasor, d) for d in dosyalar if d.endswith(".xlsx")), "")
+        pdf = next((os.path.join(klasor, d) for d in dosyalar if d.endswith(".pdf")), "")
         zip_ = next((os.path.join(klasor, d) for d in dosyalar if d.endswith(".zip")), "")
+        veri_yolu = os.path.join(klasor, "veri.json") if "veri.json" in dosyalar else ""
         goreli = os.path.relpath(os.path.dirname(klasor), kok)
         kayitlar.append({
             "tarih": tarih, "ip": e.group(3), "firma": "" if goreli == "." else goreli,
-            "klasor": klasor, "rapor": rapor, "zip": zip_,
+            "klasor": klasor, "rapor": rapor, "pdf": pdf, "zip": zip_, "veri_yolu": veri_yolu,
             "model": (os.path.basename(rapor)[6:].split("_" + e.group(3))[0] if rapor else ""),
             "boyut": os.path.getsize(zip_) if zip_ else 0,
         })
     kayitlar.sort(key=lambda k: k["tarih"], reverse=True)
     return kayitlar
+
+
+def veri_oku(kayit):
+    """Bir geçmiş kaydının ayrıştırılmış verisini (veri.json) okur; yoksa None."""
+    yol = kayit.get("veri_yolu") or os.path.join(kayit.get("klasor", ""), "veri.json")
+    if not yol or not os.path.exists(yol):
+        return None
+    try:
+        with open(yol, encoding="utf-8") as dosya:
+            return json.load(dosya)
+    except (ValueError, OSError):
+        return None
+
+
+def cihaz_gecmisi(ip):
+    """Bir IP'nin yedeklerini en yeni önce döndürür."""
+    return [k for k in yedek_gecmisi() if k["ip"] == ip]
+
+
+# ----- otomatik temizlik (saklama politikası) ------------------------------
+
+VARSAYILAN_SAKLAMA = {"adet": 0, "gun": 0}  # 0 = sınırsız (temizleme kapalı)
+
+
+def saklama_ayari():
+    ayar = dict(VARSAYILAN_SAKLAMA)
+    kayit = config_oku().get("saklama")
+    if isinstance(kayit, dict):
+        ayar.update({k: int(kayit.get(k, 0) or 0) for k in ("adet", "gun")})
+    return ayar
+
+
+def saklama_kaydet(adet, gun):
+    config = config_oku()
+    config["saklama"] = {"adet": int(adet or 0), "gun": int(gun or 0)}
+    config_yaz(config)
+
+
+def eski_yedekleri_temizle(firma_klasoru, ip):
+    """Saklama ayarına göre bir cihazın eski yedek klasörlerini siler. Silinen klasör sayısı."""
+    import shutil
+
+    ayar = saklama_ayari()
+    adet, gun = ayar["adet"], ayar["gun"]
+    if adet <= 0 and gun <= 0:
+        return 0
+    desen = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{4})_" + re.escape(ip) + r"$")
+    klasorler = []
+    try:
+        for ad in os.listdir(firma_klasoru):
+            e = desen.match(ad)
+            tam = os.path.join(firma_klasoru, ad)
+            if e and os.path.isdir(tam):
+                try:
+                    tarih = dt.datetime.strptime(e.group(1) + e.group(2), "%Y-%m-%d%H%M")
+                    klasorler.append((tarih, tam))
+                except ValueError:
+                    pass
+    except OSError:
+        return 0
+    klasorler.sort(reverse=True)  # en yeni önce
+    silinecek = set()
+    if adet > 0:
+        for _, yol in klasorler[adet:]:
+            silinecek.add(yol)
+    if gun > 0:
+        sinir = dt.datetime.now() - dt.timedelta(days=gun)
+        for tarih, yol in klasorler:
+            if tarih < sinir:
+                silinecek.add(yol)
+    silinen = 0
+    for yol in silinecek:
+        try:
+            shutil.rmtree(yol)
+            silinen += 1
+        except OSError:
+            log.warning("Eski yedek silinemedi: %s", yol)
+    if silinen:
+        log.info("%d eski yedek silindi (%s)", silinen, ip)
+    return silinen
+
+
+# ----- çok lokasyonlu özet -------------------------------------------------
+
+def lokasyon_ozeti():
+    """Firma/lokasyon bazında özet: [{firma, cihaz_sayisi, yedek_sayisi, son_yedek, gun_once}]"""
+    gecmis = yedek_gecmisi()
+    gruplar = {}
+    for k in gecmis:
+        firma = k["firma"] or "(firmasız)"
+        g = gruplar.setdefault(firma, {"firma": firma, "ipler": set(), "yedek_sayisi": 0,
+                                       "son_yedek": None})
+        g["ipler"].add(k["ip"])
+        g["yedek_sayisi"] += 1
+        if g["son_yedek"] is None or k["tarih"] > g["son_yedek"]:
+            g["son_yedek"] = k["tarih"]
+    simdi = dt.datetime.now()
+    sonuc = []
+    for g in gruplar.values():
+        gun_once = (simdi - g["son_yedek"]).days if g["son_yedek"] else None
+        sonuc.append({"firma": g["firma"], "cihaz_sayisi": len(g["ipler"]),
+                      "yedek_sayisi": g["yedek_sayisi"], "son_yedek": g["son_yedek"],
+                      "gun_once": gun_once})
+    sonuc.sort(key=lambda s: (s["gun_once"] is None, -(s["gun_once"] or 0)), reverse=True)
+    return sonuc
 
 
 def loglama_kur():

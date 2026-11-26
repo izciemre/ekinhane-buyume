@@ -1,22 +1,91 @@
-"""Alınmış yedeklerin listesi."""
+"""Alınmış yedeklerin listesi, PDF açma ve iki yedeği karşılaştırma."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                               QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QAbstractItemView, QDialogButtonBox, QDialog, QHBoxLayout,
+                               QHeaderView, QLabel, QLineEdit, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout, QWidget)
 
-from .. import yedekleme, yollar
-from . import ortak
+from .. import analiz, yedekleme, yollar
+from . import ortak, tema
 
 SUTUNLAR = ["Tarih", "Firma / Lokasyon", "IP Adresi", "Model", "Zip boyutu"]
+
+
+class KarsilastirDialog(QDialog):
+    """İki yedeğin ayrıştırılmış verisini karşılaştırıp farkları listeler."""
+
+    def __init__(self, eski_kayit, yeni_kayit, ebeveyn=None):
+        super().__init__(ebeveyn)
+        self.setWindowTitle("Yedek karşılaştırma")
+        self.setMinimumSize(640, 480)
+        d = QVBoxLayout(self)
+        d.setContentsMargins(18, 16, 18, 14)
+        baslik = QLabel("%s  —  %s\n%s  →  %s" % (
+            yeni_kayit["ip"], yeni_kayit["model"] or "",
+            eski_kayit["tarih"].strftime("%d.%m.%Y %H:%M"),
+            yeni_kayit["tarih"].strftime("%d.%m.%Y %H:%M")))
+        baslik.setObjectName("kartBaslik")
+        d.addWidget(baslik)
+        alt = QLabel("Eski yedekten yeni yedeğe neyin değiştiği:")
+        alt.setObjectName("soluk")
+        d.addWidget(alt)
+
+        eski = yedekleme.veri_oku(eski_kayit)
+        yeni = yedekleme.veri_oku(yeni_kayit)
+        self.liste = QTableWidget(0, 2)
+        self.liste.setHorizontalHeaderLabels(["", "Değişiklik"])
+        self.liste.verticalHeader().hide()
+        self.liste.setShowGrid(False)
+        self.liste.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.liste.setWordWrap(True)
+        bas = self.liste.horizontalHeader()
+        bas.setHighlightSections(False)
+        bas.setSectionResizeMode(0, QHeaderView.Fixed)
+        self.liste.setColumnWidth(0, 44)
+        bas.setSectionResizeMode(1, QHeaderView.Stretch)
+        d.addWidget(self.liste, 1)
+
+        if eski is None or yeni is None:
+            self.liste.hide()
+            uyari = QLabel("Bu yedeklerden en az birinde karşılaştırma verisi (veri.json) yok.\n"
+                           "Karşılaştırma, bu yeni sürümle alınmış yedekler arasında çalışır.")
+            uyari.setWordWrap(True)
+            uyari.setObjectName("soluk")
+            d.addWidget(uyari)
+        else:
+            self._doldur(analiz.karsilastir(eski, yeni))
+
+        dugmeler = QDialogButtonBox(QDialogButtonBox.Close)
+        dugmeler.button(QDialogButtonBox.Close).setText("Kapat")
+        dugmeler.rejected.connect(self.reject)
+        dugmeler.accepted.connect(self.accept)
+        d.addWidget(dugmeler)
+
+    def _doldur(self, farklar):
+        renk = {"ekle": tema.YESIL, "cikar": tema.KIRMIZI, "degis": tema.SARI,
+                "bilgi": tema.METIN_SOLUK}
+        ikon = {"ekle": "ekle", "cikar": "sil", "degis": "yenile", "bilgi": "tamam"}
+        self.liste.setRowCount(len(farklar))
+        self.liste.verticalHeader().setDefaultSectionSize(30)
+        for i, (tur, metin) in enumerate(farklar):
+            im = QTableWidgetItem()
+            im.setIcon(tema.simge(ikon[tur], renk[tur], 15))
+            self.liste.setItem(i, 0, im)
+            h = QTableWidgetItem(metin)
+            h.setForeground(QColor(renk[tur]))
+            self.liste.setItem(i, 1, h)
+        self.liste.resizeRowsToContents()
 
 
 class GecmisSayfasi(QWidget):
     def __init__(self):
         super().__init__()
         self.kayitlar = []
-        sayfa, d = ortak.sayfa_iskeleti("Yedek Geçmişi",
-                                        "Bu bilgisayarda alınmış tüm yedekler. Çift tıklayınca "
-                                        "Excel raporu açılır.")
+        sayfa, d = ortak.sayfa_iskeleti(
+            "Yedek Geçmişi",
+            "Bu bilgisayarda alınmış tüm yedekler. Çift tıklayınca Excel raporu açılır. Aynı "
+            "cihazın iki yedeğini seçip 'Karşılaştır' ile neyin değiştiğini görebilirsiniz.")
         dis = QVBoxLayout(self)
         dis.setContentsMargins(0, 0, 0, 0)
         dis.addWidget(sayfa)
@@ -44,7 +113,7 @@ class GecmisSayfasi(QWidget):
         self.tablo.setShowGrid(False)
         self.tablo.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.tablo.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.tablo.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.tablo.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.tablo.verticalHeader().setDefaultSectionSize(34)
         bas = self.tablo.horizontalHeader()
         bas.setHighlightSections(False)
@@ -59,13 +128,20 @@ class GecmisSayfasi(QWidget):
         self.bos.setAlignment(Qt.AlignCenter)
         d.addWidget(self.bos)
         alt = QHBoxLayout()
+        self.ipucu = QLabel("İpucu: aynı cihazın iki yedeğini seçin → Karşılaştır")
+        self.ipucu.setObjectName("soluk")
+        alt.addWidget(self.ipucu)
         alt.addStretch(1)
+        self.karsilastir_btn = ortak.buton("Karşılaştır", "yenile")
         self.excel_btn = ortak.buton("Excel Raporunu Aç", "excel")
+        self.pdf_btn = ortak.buton("PDF Raporunu Aç", "islem")
         self.klasor_btn = ortak.buton("Klasörü Aç", "klasor")
-        for b in (self.excel_btn, self.klasor_btn):
+        for b in (self.karsilastir_btn, self.excel_btn, self.pdf_btn, self.klasor_btn):
             alt.addWidget(b)
         d.addLayout(alt)
+        self.karsilastir_btn.clicked.connect(self._karsilastir)
         self.excel_btn.clicked.connect(lambda: self._ac("rapor"))
+        self.pdf_btn.clicked.connect(lambda: self._ac("pdf"))
         self.klasor_btn.clicked.connect(lambda: self._ac("klasor"))
         yenile.clicked.connect(self.yenile)
         kok_btn.clicked.connect(lambda: ortak.dosya_ac(yollar.yedek_kok()) or
@@ -95,12 +171,31 @@ class GecmisSayfasi(QWidget):
             metin = " ".join([k["firma"], k["ip"], k["model"]]).lower()
             self.tablo.setRowHidden(i, bool(aranan) and aranan not in metin)
 
+    def _secili_kayitlar(self):
+        return [self.kayitlar[r.row()] for r in self.tablo.selectionModel().selectedRows()]
+
     def _secim(self):
-        var = bool(self.tablo.selectionModel().selectedRows())
-        self.excel_btn.setEnabled(var)
-        self.klasor_btn.setEnabled(var)
+        secili = self._secili_kayitlar()
+        self.excel_btn.setEnabled(len(secili) == 1)
+        self.pdf_btn.setEnabled(len(secili) == 1 and bool(secili and secili[0].get("pdf")))
+        self.klasor_btn.setEnabled(len(secili) == 1)
+        # Karşılaştır: tam 2 kayıt ve aynı IP
+        uygun = len(secili) == 2 and secili[0]["ip"] == secili[1]["ip"]
+        self.karsilastir_btn.setEnabled(uygun)
+        if len(secili) == 2 and not uygun:
+            self.ipucu.setText("Karşılaştırma için aynı cihazın (aynı IP) iki yedeğini seçin")
+        else:
+            self.ipucu.setText("İpucu: aynı cihazın iki yedeğini seçin → Karşılaştır")
+
+    def _karsilastir(self):
+        secili = self._secili_kayitlar()
+        if len(secili) != 2:
+            return
+        ikisi = sorted(secili, key=lambda k: k["tarih"])  # eski, yeni
+        KarsilastirDialog(ikisi[0], ikisi[1], self).exec()
 
     def _ac(self, alan):
-        satirlar = self.tablo.selectionModel().selectedRows()
-        if satirlar:
-            ortak.dosya_ac(self.kayitlar[satirlar[0].row()][alan])
+        secili = self._secili_kayitlar()
+        if len(secili) == 1:
+            if not ortak.dosya_ac(secili[0].get(alan, "")):
+                ortak.bilgi(self, "Dosya yok", "Bu yedekte böyle bir dosya bulunamadı.")

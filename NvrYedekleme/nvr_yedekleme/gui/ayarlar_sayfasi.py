@@ -2,7 +2,8 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QAbstractItemView, QFormLayout, QHBoxLayout, QHeaderView, QLabel,
-                               QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                               QWidget)
 
 from .. import SURUM, yedekleme, yollar
 from . import isciler, ortak, tema
@@ -68,6 +69,32 @@ class AyarlarSayfasi(QWidget):
         self.ortam_d.addLayout(ob)
         d.addWidget(ortam_kart)
 
+        # ---------------- yedek saklama (otomatik temizlik)
+        sak_kart, skd = ortak.kart(
+            "Yedek saklama (otomatik temizlik)",
+            "Disk dolmasın diye her cihazın eski yedekleri otomatik silinebilir. 0 = sınırsız "
+            "(silme yok). İki kural birlikte uygulanır; yeni yedek alındığında çalışır.")
+        sform = QFormLayout()
+        sform.setLabelAlignment(Qt.AlignRight)
+        self.sak_adet = QSpinBox()
+        self.sak_adet.setRange(0, 999)
+        self.sak_adet.setSpecialValueText("Sınırsız")
+        self.sak_adet.setSuffix(" yedek")
+        self.sak_gun = QSpinBox()
+        self.sak_gun.setRange(0, 3650)
+        self.sak_gun.setSpecialValueText("Sınırsız")
+        self.sak_gun.setSuffix(" gün")
+        sform.addRow("Her cihazda en çok", self.sak_adet)
+        sform.addRow("Bundan eskiyi sil", self.sak_gun)
+        skd.addLayout(sform)
+        sb = QHBoxLayout()
+        sb.addStretch(1)
+        sak_kaydet = ortak.buton("Kaydet", None, "birincil")
+        sak_kaydet.clicked.connect(self._saklama_kaydet)
+        sb.addWidget(sak_kaydet)
+        skd.addLayout(sb)
+        d.addWidget(sak_kart)
+
         # ---------------- klasör / hakkında
         k_kart, kkd = ortak.kart("Veri klasörü")
         self.klasor_etiket = QLabel(yollar.veri_klasoru())
@@ -104,7 +131,23 @@ class AyarlarSayfasi(QWidget):
         for i, (ip, s) in enumerate(digerleri):
             self.kam_tablo.setItem(i, 0, QTableWidgetItem(ip))
             self.kam_tablo.setItem(i, 1, QTableWidgetItem(s))
+        sak = yedekleme.saklama_ayari()
+        self.sak_adet.setValue(sak["adet"])
+        self.sak_gun.setValue(sak["gun"])
         self.ortam_kontrol()
+
+    def _saklama_kaydet(self):
+        yedekleme.saklama_kaydet(self.sak_adet.value(), self.sak_gun.value())
+        if self.sak_adet.value() == 0 and self.sak_gun.value() == 0:
+            mesaj = "Otomatik temizlik kapatıldı (tüm yedekler saklanır)."
+        else:
+            parcalar = []
+            if self.sak_adet.value():
+                parcalar.append("en çok %d yedek" % self.sak_adet.value())
+            if self.sak_gun.value():
+                parcalar.append("%d günden eskiyi sil" % self.sak_gun.value())
+            mesaj = "Kaydedildi: " + ", ".join(parcalar) + ".\nBundan sonraki yedeklemelerde uygulanır."
+        ortak.bilgi(self, "Yedek saklama", mesaj)
 
     def ortam_kontrol(self):
         while self.ortam_liste.count():

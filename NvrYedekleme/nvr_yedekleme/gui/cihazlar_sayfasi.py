@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QLineEdit, QProgressBar, QSpinBox, QStackedLayout, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
-from .. import kesif
+from .. import kesif, yedekleme
 from . import isciler, ortak, tema
 
 SUTUNLAR = ["", "Marka", "IP Adresi", "Port", "Model", "Cihaz Adı", "Seri No", "Tür",
@@ -87,7 +87,7 @@ class IpEkleDialog(QDialog):
 
 
 class CihazlarSayfasi(QWidget):
-    yedekleme_istendi = Signal(str, list)  # firma, [(Cihaz, kadi, sifre)]
+    yedekleme_istendi = Signal(str, list, bool)  # firma, [(Cihaz, kadi, sifre)], şifreleri hatırla
 
     def __init__(self):
         super().__init__()
@@ -132,6 +132,9 @@ class CihazlarSayfasi(QWidget):
         self.tara_btn = ortak.buton("Ağı Tara", "tarama", "birincil")
         self.tara_btn.setMinimumWidth(130)
         self.ekle_btn = ortak.buton("IP ile Ekle", "ekle")
+        self.sifre_btn = ortak.buton("Toplu Şifre Gir", "kalkan",
+                                     ipucu="Seçili her cihaza ayrı kullanıcı adı/şifre girin ve test edin")
+        self.sifre_btn.clicked.connect(self.toplu_sifre)
         self.tumu = QCheckBox("Kameraları ve diğer cihazları da göster")
         self.tumu.toggled.connect(self._filtrele)
         self.arama = QLineEdit()
@@ -141,6 +144,7 @@ class CihazlarSayfasi(QWidget):
         self.arama.textChanged.connect(self._filtrele)
         arac.addWidget(self.tara_btn)
         arac.addWidget(self.ekle_btn)
+        arac.addWidget(self.sifre_btn)
         arac.addSpacing(10)
         arac.addWidget(self.tumu)
         arac.addStretch(1)
@@ -192,6 +196,10 @@ class CihazlarSayfasi(QWidget):
         alt = QHBoxLayout()
         self.tumunu_sec = QCheckBox("Tümünü seç")
         self.tumunu_sec.toggled.connect(self._tumunu_sec)
+        self.hatirla = QCheckBox("Şifreleri hatırla")
+        self.hatirla.setChecked(True)
+        self.hatirla.setToolTip("Girdiğiniz şifreleri bu bilgisayara özel şifreleyerek saklar;\n"
+                                "sonraki taramada otomatik dolu gelir (Windows DPAPI).")
         self.secim_etiket = QLabel("")
         self.secim_etiket.setObjectName("soluk")
         self.yedekle_btn = ortak.buton("Seçilenleri Yedekle", "yedek", "birincil")
@@ -202,6 +210,8 @@ class CihazlarSayfasi(QWidget):
         alt.addSpacing(8)
         alt.addWidget(self.secim_etiket)
         alt.addStretch(1)
+        alt.addWidget(self.hatirla)
+        alt.addSpacing(10)
         alt.addWidget(self.yedekle_btn)
         d.addLayout(alt)
 
@@ -254,8 +264,19 @@ class CihazlarSayfasi(QWidget):
         tur.setForeground(QColor(tema.YESIL if kayit else tema.METIN_SOLUK))
         self.tablo.setItem(satir, S_TUR, tur)
         if not self.tablo.item(satir, S_KADI):
-            self.tablo.setItem(satir, S_KADI, self._hucre("", True))
-            self.tablo.setItem(satir, S_SIFRE, self._hucre("", True))
+            # Şifre defterinde kayıtlıysa kullanıcı adı/şifreyi otomatik doldur
+            kadi, sifre = yedekleme.cihaz_kimligi_al(cihaz)
+            k_hucre = self._hucre(kadi or "", True)
+            s_hucre = self._hucre(sifre or "", True)
+            if sifre:
+                ipucu = "Kayıtlı giriş bilgisi otomatik dolduruldu (değiştirebilirsiniz)"
+                k_hucre.setToolTip(ipucu)
+                s_hucre.setToolTip(ipucu)
+                ip_hucre = self.tablo.item(satir, S_IP)
+                ip_hucre.setIcon(tema.simge("kalkan", tema.YESIL, 13))
+                ip_hucre.setToolTip("Bu cihazın şifresi hatırlanıyor")
+            self.tablo.setItem(satir, S_KADI, k_hucre)
+            self.tablo.setItem(satir, S_SIFRE, s_hucre)
         self.tablo.blockSignals(False)
         self._filtrele()
         self._secim_degisti()
@@ -343,19 +364,169 @@ class CihazlarSayfasi(QWidget):
                 sifresiz.append(c.ip)
             secimler.append((c, kadi, sifre))
         if sifresiz:
-            ortak.uyari(self, "Şifre gerekli",
-                        "Şu cihazlar için şifre girilmedi:\n  %s\n\nYukarıdaki 'Şifre' alanına "
-                        "ortak şifreyi yazın veya tablodaki Şifre hücresine çift tıklayın."
-                        % "\n  ".join(sifresiz))
-            self.sifre.setFocus()
+            if ortak.soru(self, "Şifre gerekli",
+                          "Şu cihazlar için şifre yok:\n  %s\n\nHer cihaza ayrı şifre girmek için "
+                          "'Toplu Şifre Gir' penceresini açayım mı?\n(Hayır derseniz üstteki ortak "
+                          "şifre / tablo hücresini kullanabilirsiniz.)" % "\n  ".join(sifresiz)):
+                self.toplu_sifre()
+            else:
+                self.sifre.setFocus()
             return
-        self.yedekleme_istendi.emit(self.firma.text().strip(), secimler)
+        self.yedekleme_istendi.emit(self.firma.text().strip(), secimler, self.hatirla.isChecked())
+
+    def toplu_sifre(self):
+        """Seçili (yoksa görünen) cihazların kullanıcı adı/şifresini tek pencerede gir + test et."""
+        satirlar = self.secili_satirlar() or [s for s in range(self.tablo.rowCount())
+                                              if not self.tablo.isRowHidden(s)]
+        if not satirlar:
+            ortak.uyari(self, "Cihaz yok", "Önce ağı tarayın veya IP ile cihaz ekleyin.")
+            return
+        cihazlar = []
+        for s in satirlar:
+            c = self.cihazlar[s]
+            try:
+                c.http_port = int(self.tablo.item(s, S_PORT).text() or 80)
+            except ValueError:
+                c.http_port = 80
+            cihazlar.append((s, c, self.tablo.item(s, S_KADI).text().strip() or "admin",
+                             self.tablo.item(s, S_SIFRE).text()))
+        dlg = TopluSifreDialog(cihazlar, self.kadi.text().strip() or "admin", self)
+        if dlg.exec() == QDialog.Accepted:
+            self.tablo.blockSignals(True)
+            for s, kadi, sifre in dlg.sonuclar():
+                self.tablo.item(s, S_KADI).setText(kadi)
+                self.tablo.item(s, S_SIFRE).setText(sifre)
+                self.tablo.item(s, S_SEC).setCheckState(Qt.Checked if sifre else Qt.Unchecked)
+            self.tablo.blockSignals(False)
+            self._secim_degisti()
 
     def mesgul(self, durum):
-        for w in (self.tara_btn, self.ekle_btn, self.yedekle_btn):
+        for w in (self.tara_btn, self.ekle_btn, self.sifre_btn, self.yedekle_btn):
             w.setEnabled(not durum)
         if not durum:
             self._secim_degisti()
 
     def otomatik_tarama(self):
         QTimer.singleShot(400, self.tara)
+
+
+class TopluSifreDialog(QDialog):
+    """Birden çok cihaza ayrı kullanıcı adı/şifre girme + cihazda doğrulama penceresi."""
+
+    D_IP, D_MARKA, D_KADI, D_SIFRE, D_DURUM = range(5)
+
+    def __init__(self, cihazlar, varsayilan_kadi, ebeveyn=None):
+        super().__init__(ebeveyn)
+        self.cihazlar = cihazlar  # [(satir_idx, Cihaz, kadi, sifre)]
+        self.setWindowTitle("Toplu şifre girişi")
+        self.setMinimumSize(720, 420)
+        d = QVBoxLayout(self)
+        d.setContentsMargins(18, 16, 18, 14)
+        bilgi = QLabel("Her cihaz farklı şifreye sahipse buradan ayrı ayrı girin. 'Tümünü Test Et' "
+                       "ile şifreleri cihaza bağlanarak doğrulayabilirsiniz. Doğru girişler "
+                       "yedeklemede kullanılır ve (açıksa) hatırlanır.")
+        bilgi.setWordWrap(True)
+        bilgi.setObjectName("soluk")
+        d.addWidget(bilgi)
+
+        self.tablo = QTableWidget(len(cihazlar), 5)
+        self.tablo.setHorizontalHeaderLabels(["IP Adresi", "Marka", "Kullanıcı", "Şifre", "Durum"])
+        self.tablo.verticalHeader().hide()
+        self.tablo.setShowGrid(False)
+        self.tablo.setAlternatingRowColors(True)
+        self.tablo.verticalHeader().setDefaultSectionSize(34)
+        self.tablo.setItemDelegateForColumn(self.D_SIFRE, ortak.SifreDelegesi(self.tablo, ""))
+        bas = self.tablo.horizontalHeader()
+        bas.setHighlightSections(False)
+        for s, g in [(self.D_IP, 130), (self.D_MARKA, 90), (self.D_KADI, 120), (self.D_SIFRE, 140)]:
+            bas.setSectionResizeMode(s, QHeaderView.Fixed)
+            self.tablo.setColumnWidth(s, g)
+        bas.setSectionResizeMode(self.D_DURUM, QHeaderView.Stretch)
+        for i, (_s, c, kadi, sifre) in enumerate(cihazlar):
+            # Kayıtlı şifre varsa öner
+            k_kay, s_kay = yedekleme.cihaz_kimligi_al(c)
+            ip = QTableWidgetItem(c.ip)
+            ip.setFlags(Qt.ItemIsEnabled)
+            marka = QTableWidgetItem(c.marka)
+            marka.setFlags(Qt.ItemIsEnabled)
+            marka.setForeground(QColor(tema.DAHUA_RENK if c.marka == "Dahua" else tema.HIK_RENK))
+            self.tablo.setItem(i, self.D_IP, ip)
+            self.tablo.setItem(i, self.D_MARKA, marka)
+            self.tablo.setItem(i, self.D_KADI, QTableWidgetItem(kadi or k_kay or varsayilan_kadi))
+            self.tablo.setItem(i, self.D_SIFRE, QTableWidgetItem(sifre or s_kay or ""))
+            durum = QTableWidgetItem("—")
+            durum.setFlags(Qt.ItemIsEnabled)
+            durum.setForeground(QColor(tema.METIN_SOLUK))
+            self.tablo.setItem(i, self.D_DURUM, durum)
+        d.addWidget(self.tablo, 1)
+
+        alt = QHBoxLayout()
+        self.ortak_kadi = QLineEdit()
+        self.ortak_kadi.setPlaceholderText("admin")
+        self.ortak_kadi.setMaximumWidth(120)
+        ortak_kadi_btn = ortak.buton("Kullanıcıyı tümüne uygula")
+        ortak_kadi_btn.clicked.connect(self._kadi_uygula)
+        self.test_btn = ortak.buton("Tümünü Test Et", "yenile", "birincil")
+        self.test_btn.clicked.connect(self._tumunu_test)
+        alt.addWidget(QLabel("Ortak kullanıcı:"))
+        alt.addWidget(self.ortak_kadi)
+        alt.addWidget(ortak_kadi_btn)
+        alt.addStretch(1)
+        alt.addWidget(self.test_btn)
+        d.addLayout(alt)
+
+        dugmeler = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        dugmeler.button(QDialogButtonBox.Ok).setText("Uygula")
+        dugmeler.button(QDialogButtonBox.Ok).setObjectName("birincil")
+        dugmeler.button(QDialogButtonBox.Cancel).setText("Vazgeç")
+        dugmeler.accepted.connect(self.accept)
+        dugmeler.rejected.connect(self.reject)
+        d.addWidget(dugmeler)
+        self._test_sirasi = []
+
+    def _kadi_uygula(self):
+        kadi = self.ortak_kadi.text().strip() or "admin"
+        for i in range(self.tablo.rowCount()):
+            self.tablo.item(i, self.D_KADI).setText(kadi)
+
+    def _durum_yaz(self, i, metin, renk):
+        h = self.tablo.item(i, self.D_DURUM)
+        h.setText(metin)
+        h.setForeground(QColor(renk))
+
+    def _tumunu_test(self):
+        self.test_btn.setEnabled(False)
+        self.test_btn.setText("Test ediliyor...")
+        self._test_sirasi = list(range(self.tablo.rowCount()))
+        self._sonraki_test()
+
+    def _sonraki_test(self):
+        if not self._test_sirasi:
+            self.test_btn.setEnabled(True)
+            self.test_btn.setText("Tümünü Test Et")
+            return
+        i = self._test_sirasi.pop(0)
+        c = self.cihazlar[i][1]
+        kadi = self.tablo.item(i, self.D_KADI).text().strip() or "admin"
+        sifre = self.tablo.item(i, self.D_SIFRE).text()
+        if not sifre:
+            self._durum_yaz(i, "şifre boş", tema.METIN_SOLUK)
+            self._sonraki_test()
+            return
+        self._durum_yaz(i, "test ediliyor...", tema.VURGU)
+        isci = isciler.FonksiyonIscisi(yedekleme.kimlik_dogrula, c, kadi, sifre)
+        isci.bitti.connect(lambda sonuc, i=i: self._test_bitti(i, sonuc))
+        isci.hata.connect(lambda h, i=i: (self._durum_yaz(i, "hata", tema.KIRMIZI),
+                                          self._sonraki_test()))
+        isciler.baslat(self, isci)
+
+    def _test_bitti(self, i, sonuc):
+        basari, mesaj = sonuc
+        self._durum_yaz(i, mesaj, tema.YESIL if basari else tema.KIRMIZI)
+        self.tablo.item(i, self.D_DURUM).setIcon(
+            tema.simge("tamam" if basari else "hata", tema.YESIL if basari else tema.KIRMIZI, 14))
+        self._sonraki_test()
+
+    def sonuclar(self):
+        return [(self.cihazlar[i][0], self.tablo.item(i, self.D_KADI).text().strip() or "admin",
+                 self.tablo.item(i, self.D_SIFRE).text()) for i in range(self.tablo.rowCount())]
