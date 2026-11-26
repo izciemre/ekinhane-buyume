@@ -1,11 +1,11 @@
 """Ayarlar: kamera şifreleri, ortam kontrolü, veri klasörü."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QFormLayout, QHBoxLayout, QHeaderView, QLabel,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFormLayout, QHBoxLayout, QHeaderView, QLabel,
                                QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
-from .. import SURUM, yedekleme, yollar
+from .. import SURUM, baslangic, yedekleme, yollar
 from . import isciler, ortak, tema
 
 
@@ -17,8 +17,8 @@ class AyarlarSayfasi(QWidget):
         kaydirma = QScrollArea()
         kaydirma.setWidgetResizable(True)
         dis.addWidget(kaydirma)
-        sayfa, d = ortak.sayfa_iskeleti("Ayarlar", "Kamera şifreleri, sistem kontrolü ve veri "
-                                                   "klasörü.")
+        sayfa, d = ortak.sayfa_iskeleti("Ayarlar", "Kamera şifreleri, sistem kontrolü, sistem "
+                                                   "tepsisi ve veri klasörü.")
         kaydirma.setWidget(sayfa)
 
         # ---------------- kamera şifreleri
@@ -95,6 +95,23 @@ class AyarlarSayfasi(QWidget):
         skd.addLayout(sb)
         d.addWidget(sak_kart)
 
+        # ---------------- sistem tepsisi / başlangıç
+        t_kart, tkd = ortak.kart(
+            "Sistem tepsisi ve başlangıç",
+            "Program saatin yanındaki bildirim alanında (sistem tepsisi) çalışır; otomatik yedek "
+            "bitince bildirim gösterir. Otomatik yedeğin alındığı bilgisayarda açık bırakılması "
+            "önerilir.")
+        self.tepsi_kutu = QCheckBox("Pencere kapatılınca sistem tepsisinde çalışmaya devam et")
+        self.baslat_kutu = QCheckBox("Windows açılınca otomatik başlat (sistem tepsisinde)")
+        if not baslangic.destekleniyor():
+            self.baslat_kutu.setEnabled(False)
+            self.baslat_kutu.setToolTip("Yalnızca kurulu (.exe) sürümde Windows'ta kullanılabilir")
+        self.tepsi_kutu.toggled.connect(self._tepsi_degisti)
+        self.baslat_kutu.toggled.connect(self._baslat_degisti)
+        tkd.addWidget(self.tepsi_kutu)
+        tkd.addWidget(self.baslat_kutu)
+        d.insertWidget(1, t_kart)  # sayfanın en üstünde (başlıktan hemen sonra)
+
         # ---------------- klasör / hakkında
         k_kart, kkd = ortak.kart("Veri klasörü")
         self.klasor_etiket = QLabel(yollar.veri_klasoru())
@@ -131,10 +148,31 @@ class AyarlarSayfasi(QWidget):
         for i, (ip, s) in enumerate(digerleri):
             self.kam_tablo.setItem(i, 0, QTableWidgetItem(ip))
             self.kam_tablo.setItem(i, 1, QTableWidgetItem(s))
+        for kutu, deger in ((self.tepsi_kutu, yedekleme.tepsi_ayari()["kapatinca_tepside"]),
+                            (self.baslat_kutu, baslangic.acik_mi())):
+            kutu.blockSignals(True)
+            kutu.setChecked(bool(deger))
+            kutu.blockSignals(False)
         sak = yedekleme.saklama_ayari()
         self.sak_adet.setValue(sak["adet"])
         self.sak_gun.setValue(sak["gun"])
         self.ortam_kontrol()
+
+    def _tepsi_degisti(self, acik):
+        yedekleme.tepsi_kaydet(kapatinca_tepside=bool(acik))
+        if hasattr(self.window(), "durum_yaz"):
+            self.window().durum_yaz("Pencere kapatılınca program %s." % (
+                "sistem tepsisinde çalışmaya devam edecek" if acik else "tamamen kapanacak"))
+
+    def _baslat_degisti(self, acik):
+        if not baslangic.ayarla(acik):
+            ortak.uyari(self, "Değiştirilemedi", "Windows başlangıç ayarı değiştirilemedi.")
+            self.baslat_kutu.blockSignals(True)
+            self.baslat_kutu.setChecked(baslangic.acik_mi())
+            self.baslat_kutu.blockSignals(False)
+        elif hasattr(self.window(), "durum_yaz"):
+            self.window().durum_yaz("Windows açılınca otomatik başlatma %s." % (
+                "açıldı" if acik else "kapatıldı"))
 
     def _saklama_kaydet(self):
         yedekleme.saklama_kaydet(self.sak_adet.value(), self.sak_gun.value())

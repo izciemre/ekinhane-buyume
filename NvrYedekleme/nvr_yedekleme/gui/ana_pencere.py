@@ -4,9 +4,9 @@ import sys
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow,
-                               QPushButton, QStackedWidget, QStatusBar, QVBoxLayout, QWidget)
+                               QPushButton, QSystemTrayIcon, QStackedWidget, QStatusBar, QVBoxLayout, QWidget)
 
-from .. import MARKA, SURUM, UYGULAMA_ADI, yedekleme
+from .. import MARKA, SURUM, UYGULAMA_ADI, baslangic, yedekleme
 from . import ortak, tema
 from .ayarlar_sayfasi import AyarlarSayfasi
 from .cihazlar_sayfasi import CihazlarSayfasi
@@ -105,6 +105,13 @@ class AnaPencere(QMainWindow):
         self.islem.otomatige_ekle_istendi.connect(self._otomatige_ekle)
         self.sayfa_ac("cihazlar")
 
+        # sistem tepsisi
+        self._cikiliyor = False
+        self.tepsi = None
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            from .tepsi import Tepsi
+            self.tepsi = Tepsi(self)
+
     def durum_yaz(self, metin, sure=8000):
         self.durum.showMessage(metin, sure)
 
@@ -137,12 +144,37 @@ class AnaPencere(QMainWindow):
         self.durum_yaz("%d cihaz otomatik yedek listesine eklendi. Gün/saat seçip 'Kaydet ve "
                        "Görevi Kur'a basın." % len(secimler), 15000)
 
+    def tepside_kalsin_mi(self):
+        return bool(self.tepsi) and yedekleme.tepsi_ayari().get("kapatinca_tepside", True)
+
+    def tamamen_cik(self):
+        """Tepsideki 'Çıkış': programı gerçekten kapatır."""
+        self._cikiliyor = True
+        if self.close():
+            QApplication.quit()
+        else:
+            self._cikiliyor = False
+
     def closeEvent(self, olay):
+        if not self._cikiliyor and self.tepside_kalsin_mi():
+            # X: kapatma, tepsiye gizle (yedekleme sürüyorsa da arkada devam eder)
+            olay.ignore()
+            self.hide()
+            ayar = yedekleme.tepsi_ayari()
+            if not ayar.get("bilgi_gosterildi"):
+                self.tepsi.bilgi("%s çalışmaya devam ediyor" % UYGULAMA_ADI,
+                                 "Program saatin yanındaki simgede. Tamamen kapatmak için simgeye "
+                                 "sağ tıklayıp 'Çıkış' seçin.", sayfa=None)
+                yedekleme.tepsi_kaydet(bilgi_gosterildi=True)
+            return
         if self.islem.calisiyor_mu() and not ortak.soru(
                 self, "Yedekleme sürüyor", "Yedekleme devam ediyor. Yine de çıkılsın mı?"):
             olay.ignore()
             return
         olay.accept()
+        if self.tepsi:
+            self.tepsi.simge.hide()
+            QApplication.quit()
 
     def arka_plan_islerini_durdur(self, sure_ms=4000):
         """Kapanışta çalışan iş parçacıklarına dur de ve kısa süre bekle."""
@@ -173,13 +205,28 @@ def calistir():
     app = QApplication(sys.argv)
     app.setApplicationName(UYGULAMA_ADI)
     app.setWindowIcon(tema.uygulama_simgesi())
+    from . import tepsi
+    # Zaten açıksa (ör. tepside) yeni kopya açma, onu öne getir. Yönetici olarak yeniden
+    # başlatmada (--sayfa) eski kopya zaten kapanmaktadır; kontrol atlanır.
+    if "--sayfa" not in sys.argv and tepsi.calisan_kopyayi_goster():
+        return 0
     tema.uygula(app)
     pencere = AnaPencere()
+    tek_kopya = tepsi.TekKopyaSunucusu(pencere)
+    tek_kopya.goster_istendi.connect(
+        lambda: pencere.tepsi.goster() if pencere.tepsi else (pencere.show(), pencere.raise_(),
+                                                              pencere.activateWindow()))
+    if pencere.tepsi:
+        app.setQuitOnLastWindowClosed(False)
+    # Windows kapanırken / oturum kapatılırken tepsiye gizlenmeye çalışma, gerçekten kapan
+    app.commitDataRequest.connect(lambda _yonetici: setattr(pencere, "_cikiliyor", True))
     if "--sayfa" in sys.argv:
         i = sys.argv.index("--sayfa")
         if i + 1 < len(sys.argv) and sys.argv[i + 1] in pencere.sayfalar:
             pencere.sayfa_ac(sys.argv[i + 1])
-    pencere.show()
+    # Windows açılışında (--tepside) yalnızca tepside başla
+    if not (baslangic.TEPSI_ARGUMANI in sys.argv and pencere.tepsi):
+        pencere.show()
     app.aboutToQuit.connect(pencere.arka_plan_islerini_durdur)
     kod = app.exec()
     # Hâlâ süren bir ağ isteği varsa Qt'nin kapanışta çökmesini önlemek için doğrudan çık.

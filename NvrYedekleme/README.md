@@ -19,6 +19,7 @@ bilgilerinin yedeğini alan Windows masaüstü uygulaması. Eski komut satırı 
 | **Web'de aç** | Seçili cihazın web arayüzünü tarayıcıda açar (`http://ip:port`, 443 ise https). |
 | **IP değiştir / sıralı IP** | Tek cihazın IP'sini değiştirin veya Ctrl/Shift ile birden çok satır seçip başlangıç IP'sinden itibaren sıralı IP verin (dolu IP'ler atlanır, ping ile boşluk kontrolü yapılır). Dahua: configManager setConfig, Hikvision: ISAPI. Yanlış cihaz değişmesin diye önce MAC adresi doğrulanır. |
 | **IP çakışması uyarısı** | Aynı IP'yi kullanan cihazlar (veya bilgisayarın kendi IP'si) tabloda kırmızı satırla ve üstte uyarı şeridiyle gösterilir. |
+| **Sistem tepsisi** | Program saatin yanındaki bildirim alanında çalışır: pencere kapatılınca tepside kalır (Ayarlar'dan değiştirilebilir), Windows açılınca tepside başlayabilir (kurulumda veya Ayarlar'da seçilir). Zamanlanmış otomatik yedek bitince Windows bildirimi gösterir; tepsi menüsünden otomatik yedek elle başlatılabilir. Program ikinci kez açılırsa yeni kopya başlamaz, mevcut pencere öne gelir. |
 | **Sağlık kontrolü** | Yedek sırasında otomatik denetim: bağlı olmayan kamera, arızalı/dolu disk, bozuk RAID. Sonuç ekranında ve PDF'te özetlenir. |
 | **PDF raporu** | Excel'in yanında müşteriye verilebilecek tek/çok sayfalık PDF (sağlık kutusu + cihaz/kamera/disk tabloları). |
 | **Yedek karşılaştırma** | Aynı cihazın iki yedeğini karşılaştırıp neyin değiştiğini gösterir: eklenen/çıkan kamera, IP değişikliği, firmware, disk sağlığı. |

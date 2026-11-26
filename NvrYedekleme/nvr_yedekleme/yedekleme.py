@@ -320,7 +320,48 @@ def otomatik_calis(ilerleme=None):
             (lambda m, y, ip=c["ip"]: ilerleme("%s — %s" % (ip, m), y)) if ilerleme else None))
     basarili = sum(1 for s in sonuclar if s["basari"])
     log.info("Otomatik yedekleme bitti: %d/%d cihaz başarılı", basarili, len(sonuclar))
+    son_otomatik_yaz(firma, sonuclar)
     return sonuclar
+
+
+def son_otomatik_yaz(firma, sonuclar):
+    """Sistem tepsisindeki programın bildirim gösterebilmesi için son otomatik yedek özeti.
+
+    Zamanlanmış görev SYSTEM olarak çalıştığından kullanıcıya kendisi bildirim gösteremez;
+    tepsideki program bu dosyayı izler.
+    """
+    ozet = {"zaman": dt.datetime.now().isoformat(timespec="seconds"), "firma": firma,
+            "toplam": len(sonuclar), "basarili": sum(1 for s in sonuclar if s["basari"]),
+            "hatalar": ["%s: %s" % (s.get("ip", "?"), s.get("hata", "")) for s in sonuclar
+                        if not s["basari"]][:10]}
+    try:
+        with open(yollar.yol("son_otomatik.json"), "w", encoding="utf-8") as dosya:
+            json.dump(ozet, dosya, ensure_ascii=False, indent=2)
+    except OSError:
+        log.warning("son_otomatik.json yazılamadı", exc_info=True)
+
+
+def son_otomatik_oku():
+    try:
+        with open(yollar.yol("son_otomatik.json"), encoding="utf-8") as dosya:
+            return json.load(dosya)
+    except (OSError, ValueError):
+        return None
+
+
+def tepsi_ayari():
+    """{"kapatinca_tepside": bool, "bilgi_gosterildi": bool}"""
+    ayar = {"kapatinca_tepside": True, "bilgi_gosterildi": False}
+    ayar.update(config_oku().get("tepsi") or {})
+    return ayar
+
+
+def tepsi_kaydet(**degerler):
+    config = config_oku()
+    ayar = config.get("tepsi") or {}
+    ayar.update(degerler)
+    config["tepsi"] = ayar
+    config_yaz(config)
 
 
 # --------------------------------------------------------------------------- ortam / geçmiş

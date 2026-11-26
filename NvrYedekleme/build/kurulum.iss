@@ -33,7 +33,8 @@ UninstallDisplayName={#UygAd}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+; Tepside açık eski sürüm kurulumdan önce kapatılır (gerekirse zorla)
+CloseApplications=force
 ; Kurulum bitince Windows simge önbelleğini yeniler (eski masaüstü ikonu kalmasın)
 ChangesAssociations=yes
 RestartApplications=no
@@ -45,6 +46,7 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [Tasks]
 Name: "masaustu"; Description: "Masaüstüne kısayol oluştur"; GroupDescription: "Kısayollar:"
+Name: "baslangic"; Description: "Windows açılınca sistem tepsisinde otomatik başlat (otomatik yedek alınan bilgisayar için önerilir)"; GroupDescription: "Başlangıç:"
 
 [Dirs]
 ; Yedekler / ayarlar: tüm kullanıcılar ve otomatik görev (SYSTEM) yazabilsin.
@@ -60,7 +62,11 @@ Name: "{group}\{#UygAd} Kaldır"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#UygAd}"; Filename: "{app}\{#UygExe}"; IconFilename: "{app}\{#UygExe}"; Tasks: masaustu
 
 [Run]
-Filename: "{app}\{#UygExe}"; Description: "{#UygAd} uygulamasını başlat"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#UygExe}"; Description: "{#UygAd} uygulamasını başlat"; Flags: nowait postinstall skipifsilent runasoriginaluser
+
+[Registry]
+; Uygulamadaki Ayarlar > "Windows açılınca otomatik başlat" ile aynı kayıt
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "TISE NVR Yedekleme"; ValueData: """{app}\{#UygExe}"" --tepside"; Tasks: baslangic; Flags: uninsdeletevalue
 
 [UninstallRun]
 ; Aylık otomatik yedek görevi varsa kaldır (yoksa hata vermeden geçer).
