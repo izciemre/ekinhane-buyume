@@ -97,6 +97,16 @@ class Tepsi(QObject):
         self.zamanlayici = QTimer(self)
         self.zamanlayici.timeout.connect(self._otomatik_izle)
         self.zamanlayici.start(IZLEME_ARALIGI_MS)
+        # Gönderilemeyip bekleyen mailler (internet yoktu vb.) yarım saatte bir tekrar denenir
+        self.kuyruk_zamanlayici = QTimer(self)
+        self.kuyruk_zamanlayici.timeout.connect(self._mail_kuyrugu)
+        self.kuyruk_zamanlayici.start(30 * 60 * 1000)
+        QTimer.singleShot(60 * 1000, self._mail_kuyrugu)
+
+    def _mail_kuyrugu(self):
+        from .. import mail_gonder
+        if mail_gonder.kuyruk_sayisi() and mail_gonder.ayar().get("acik"):
+            isciler.baslat(self, isciler.FonksiyonIscisi(mail_gonder.kuyrugu_gonder))
 
     # ------------------------------------------------------------------ pencere
     def goster(self, sayfa=None):

@@ -74,21 +74,26 @@ class IslemSayfasi(QWidget):
         self.iptal_btn = ortak.buton("Durdur", "hata", "tehlike",
                                      "Sıradaki cihazlara geçmeden durdurur (çalışan cihaz bitirilir)")
         self.klasor_btn = ortak.buton("Yedek Klasörünü Aç", "klasor")
+        self.mail_btn = ortak.buton("Maille Gönder", "mail",
+                                    ipucu="Sonuç özetini ve yedek zip dosyalarını Ayarlar'daki "
+                                          "alıcılara gönderir")
         self.oto_btn = ortak.buton("Aylık Otomatik Yedeğe Ekle", "otomatik", "birincil")
         alt.addWidget(self.iptal_btn)
         alt.addStretch(1)
         alt.addWidget(self.klasor_btn)
+        alt.addWidget(self.mail_btn)
         alt.addWidget(self.oto_btn)
         d.addLayout(alt)
         self.iptal_btn.clicked.connect(self._iptal)
         self.klasor_btn.clicked.connect(self._klasor_ac)
+        self.mail_btn.clicked.connect(self._maille_gonder)
         self.oto_btn.clicked.connect(self._otomatige_ekle)
         self._butonlar(calisiyor=False, sonuc_var=False)
 
     # ------------------------------------------------------------------
     def _butonlar(self, calisiyor, sonuc_var):
         self.iptal_btn.setVisible(calisiyor)
-        for b in (self.klasor_btn, self.oto_btn):
+        for b in (self.klasor_btn, self.mail_btn, self.oto_btn):
             b.setVisible(sonuc_var and not calisiyor)
 
     def _log(self, metin):
@@ -265,6 +270,33 @@ class IslemSayfasi(QWidget):
             kok = yollar.yedek_kok()
             ortak.dosya_ac(os.path.join(kok, self.firma) if self.firma and
                            os.path.isdir(os.path.join(kok, self.firma)) else kok)
+
+    def _maille_gonder(self):
+        from .. import mail_gonder
+        sonuclar = [self.sonuclar[i] for i in sorted(self.sonuclar)]
+        self.mail_btn.setEnabled(False)
+        self.mail_btn.setText("Gönderiliyor...")
+        self._log("Mail gönderiliyor...")
+        isci = isciler.FonksiyonIscisi(mail_gonder.elle_gonder, self.firma, sonuclar)
+
+        def bitti(alicilar):
+            self._mail_btn_sifirla()
+            self._log("Mail gönderildi: %s" % alicilar)
+            ortak.bilgi(self, "Mail gönderildi", "Yedek sonucu ve zip dosyaları gönderildi:\n%s"
+                        % alicilar)
+
+        def hata(h):
+            self._mail_btn_sifirla()
+            metin = h.split(": ", 1)[1] if h.startswith("MailHatasi: ") else h
+            self._log("Mail gönderilemedi: %s" % metin)
+            ortak.uyari(self, "Mail gönderilemedi", metin)
+        isci.bitti.connect(bitti)
+        isci.hata.connect(hata)
+        isciler.baslat(self, isci)
+
+    def _mail_btn_sifirla(self):
+        self.mail_btn.setEnabled(True)
+        self.mail_btn.setText("Maille Gönder")
 
     def _otomatige_ekle(self):
         secimler = [self.secimler[i] for i, s in self.sonuclar.items() if s["basari"]]

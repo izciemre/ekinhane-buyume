@@ -258,3 +258,64 @@ def test_ip_degistir_dahua_ve_hik():
             assert len(sunucu.istekler) == once
         finally:
             sunucu.shutdown()
+
+
+def test_mail_bildirimi_zip_ve_kuyruk():
+    import email
+    import email.policy
+    from nvr_yedekleme import mail_gonder
+    from tests import sahte_smtp
+    sunucu, port = sahte_smtp.baslat()
+    try:
+        # gerçek bir yedek al → zip'i mail eki olarak gönder
+        sonuc, _ = _yedekle("Hikvision")
+        hatali = {"basari": False, "ip": "10.0.0.9", "marka": "Dahua", "ad": "Depo",
+                  "hata": "Kullanıcı adı veya şifre hatalı"}
+        ayar = {"acik": True, "hazir": "Elle gir", "sunucu": "127.0.0.1", "port": port,
+                "guvenlik": "yok", "kullanici": "yedek@firma.com.tr", "sifre": "dogru",
+                "alicilar": "ali@firma.com.tr; veli@firma.com.tr", "ne_zaman": "her",
+                "ek_zip": True}
+        mail_gonder.kaydet(ayar)
+        assert mail_gonder.ayar()["sifre"] == "dogru"  # şifre gizlenip geri açılabiliyor
+        assert mail_gonder.yedek_sonucunu_bildir("Test Firma", [sonuc, hatali]) == "gonderildi"
+        gelen = sunucu.gelenler[-1]
+        assert len(gelen["kime"]) == 2
+        m = email.message_from_bytes(gelen["veri"], policy=email.policy.default)
+        assert "1 cihaz yedeklenemedi" in m["Subject"] and "Test Firma" in m["Subject"]
+        ekler = [p.get_filename() for p in m.iter_attachments()]
+        assert ekler == [os.path.basename(sonuc["zip"])]
+        govde = m.get_body(("plain",)).get_content()
+        assert "10.0.0.9" in govde and "şifre hatalı" in govde
+
+        # yalnızca sorun olunca: sorunsuz yedekte mail gitmemeli
+        ayar["ne_zaman"] = "sorun"
+        mail_gonder.kaydet(ayar)
+        temiz = dict(sonuc, saglik="bilgi", eksik=[])
+        assert mail_gonder.yedek_sonucunu_bildir("Test Firma", [temiz]) == "gerek_yok"
+
+        # yanlış şifre → kuyruğa alınır, düzelince kuyruk gönderilir
+        ayar.update(ne_zaman="her", sifre="yanlis")
+        mail_gonder.kaydet(ayar)
+        try:
+            mail_gonder.test_gonder(mail_gonder.ayar())
+            assert False, "yanlış şifrede hata vermeliydi"
+        except mail_gonder.MailHatasi as h:
+            assert "uygulama şifresi" in str(h)
+        once = len(sunucu.gelenler)
+        assert mail_gonder.yedek_sonucunu_bildir("Test Firma", [hatali]) == "kuyruk"
+        assert mail_gonder.kuyruk_sayisi() == 1 and len(sunucu.gelenler) == once
+        ayar["sifre"] = "dogru"
+        mail_gonder.kaydet(ayar)
+        assert mail_gonder.kuyrugu_gonder() == (1, 0)
+        assert len(sunucu.gelenler) == once + 1
+    finally:
+        mail_gonder.kaydet({"acik": False})
+        sunucu.shutdown()
+
+
+def test_mail_hazir_sunucu():
+    from nvr_yedekleme import mail_gonder
+    assert mail_gonder.hazir_sunucu("Firma maili (hosting / cPanel)", "a@tise.com.tr") == (
+        "mail.tise.com.tr", 465, "ssl")
+    assert mail_gonder.hazir_sunucu("Gmail / Google Workspace", "x@gmail.com") == (
+        "smtp.gmail.com", 465, "ssl")

@@ -272,6 +272,9 @@ def simge(ad, renk="#FFFFFF", boyut=20):
         p.drawRoundedRect(QRectF(3, 16, 6, 5), 1, 1); p.drawRoundedRect(QRectF(15, 16, 6, 5), 1, 1)
         p.drawLine(QPointF(12, 8), QPointF(12, 12)); p.drawLine(QPointF(6, 12), QPointF(18, 12))
         p.drawLine(QPointF(6, 12), QPointF(6, 16)); p.drawLine(QPointF(18, 12), QPointF(18, 16))
+    elif ad == "mail":  # zarf
+        p.drawRoundedRect(QRectF(3, 6, 18, 13), 2, 2)
+        p.drawLine(QPointF(3.8, 7), QPointF(12, 13)); p.drawLine(QPointF(12, 13), QPointF(20.2, 7))
     elif ad == "ping":  # yayılan sinyal
         p.setBrush(QColor(renk)); p.drawEllipse(QPointF(12, 15), 1.8, 1.8); p.setBrush(Qt.NoBrush)
         p.drawArc(QRectF(7, 10, 10, 10), 30 * 16, 120 * 16)

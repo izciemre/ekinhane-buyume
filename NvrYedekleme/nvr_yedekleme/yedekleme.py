@@ -321,6 +321,12 @@ def otomatik_calis(ilerleme=None):
     basarili = sum(1 for s in sonuclar if s["basari"])
     log.info("Otomatik yedekleme bitti: %d/%d cihaz başarılı", basarili, len(sonuclar))
     son_otomatik_yaz(firma, sonuclar)
+    try:
+        from . import mail_gonder
+        durum = mail_gonder.yedek_sonucunu_bildir(firma, sonuclar, otomatik=True)
+        log.info("Mail bildirimi: %s", durum)
+    except Exception:  # noqa: BLE001 — mail hatası yedeği bozmasın
+        log.exception("Mail bildirimi gönderilemedi")
     return sonuclar
 
 

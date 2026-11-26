@@ -1,11 +1,12 @@
 """Ayarlar: kamera şifreleri, ortam kontrolü, veri klasörü."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QFormLayout, QHBoxLayout, QHeaderView, QLabel,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFormLayout, QGridLayout,
+                               QLineEdit, QHBoxLayout, QHeaderView, QLabel,
                                QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
-from .. import SURUM, baslangic, yedekleme, yollar
+from .. import SURUM, baslangic, mail_gonder, yedekleme, yollar
 from . import isciler, ortak, tema
 
 
@@ -17,8 +18,8 @@ class AyarlarSayfasi(QWidget):
         kaydirma = QScrollArea()
         kaydirma.setWidgetResizable(True)
         dis.addWidget(kaydirma)
-        sayfa, d = ortak.sayfa_iskeleti("Ayarlar", "Kamera şifreleri, sistem kontrolü, sistem "
-                                                   "tepsisi ve veri klasörü.")
+        sayfa, d = ortak.sayfa_iskeleti("Ayarlar", "Sistem tepsisi, mail bildirimi, kamera "
+                                                   "şifreleri ve veri klasörü.")
         kaydirma.setWidget(sayfa)
 
         # ---------------- kamera şifreleri
@@ -111,6 +112,7 @@ class AyarlarSayfasi(QWidget):
         tkd.addWidget(self.tepsi_kutu)
         tkd.addWidget(self.baslat_kutu)
         d.insertWidget(1, t_kart)  # sayfanın en üstünde (başlıktan hemen sonra)
+        d.insertWidget(2, self._mail_karti())
 
         # ---------------- klasör / hakkında
         k_kart, kkd = ortak.kart("Veri klasörü")
@@ -153,10 +155,223 @@ class AyarlarSayfasi(QWidget):
             kutu.blockSignals(True)
             kutu.setChecked(bool(deger))
             kutu.blockSignals(False)
+        self._mail_yukle()
         sak = yedekleme.saklama_ayari()
         self.sak_adet.setValue(sak["adet"])
         self.sak_gun.setValue(sak["gun"])
         self.ortam_kontrol()
+
+    # ------------------------------------------------------------------ mail
+    def _mail_karti(self):
+        kart, md = ortak.kart(
+            "Mail bildirimi",
+            "Otomatik yedek bitince sonuç özeti ve her cihazın yedek zip dosyası (Excel/PDF rapor, "
+            "ham ayarlar, kamera listesi) bu adreslere gönderilir. Gönderilemezse saklanır ve "
+            "sonra tekrar denenir.")
+        self.mail_acik = QCheckBox("Mail bildirimini aç")
+        md.addWidget(self.mail_acik)
+
+        izgara = QGridLayout()
+        izgara.setHorizontalSpacing(12)
+        izgara.setVerticalSpacing(4)
+
+        def alan(satir, sutun, etiket, w, genislik=1):
+            e = QLabel(etiket)
+            e.setObjectName("soluk")
+            izgara.addWidget(e, satir, sutun, 1, genislik)
+            izgara.addWidget(w, satir + 1, sutun, 1, genislik)
+
+        self.mail_hazir = QComboBox()
+        self.mail_hazir.addItems([h[0] for h in mail_gonder.HAZIR])
+        self.mail_kadi = QLineEdit()
+        self.mail_kadi.setPlaceholderText("ornek@firma.com.tr")
+        self.mail_sifre = ortak.sifre_kutusu("Mail şifresi / uygulama şifresi")
+        alan(0, 0, "Hesap türü", self.mail_hazir)
+        alan(0, 1, "Gönderen mail adresi (giriş)", self.mail_kadi)
+        alan(0, 2, "Şifre", self.mail_sifre)
+        self.mail_sunucu = QLineEdit()
+        self.mail_sunucu.setPlaceholderText("mail.firma.com.tr")
+        self.mail_port = QSpinBox()
+        self.mail_port.setRange(1, 65535)
+        self.mail_guvenlik = QComboBox()
+        for kod, ad in mail_gonder.GUVENLIK:
+            self.mail_guvenlik.addItem(ad, kod)
+        alan(2, 0, "SMTP sunucusu", self.mail_sunucu)
+        alan(2, 1, "Port", self.mail_port)
+        alan(2, 2, "Güvenlik", self.mail_guvenlik)
+        self.mail_alicilar = QLineEdit()
+        self.mail_alicilar.setPlaceholderText("ali@firma.com.tr, destek@firma.com.tr")
+        self.mail_ne_zaman = QComboBox()
+        self.mail_ne_zaman.addItem("Her otomatik yedekten sonra", "her")
+        self.mail_ne_zaman.addItem("Yalnızca sorun olunca", "sorun")
+        alan(4, 0, "Alıcılar (virgülle ayırın)", self.mail_alicilar, 2)
+        alan(4, 2, "Ne zaman gönderilsin", self.mail_ne_zaman)
+        for sutun, oran in ((0, 3), (1, 3), (2, 2)):
+            izgara.setColumnStretch(sutun, oran)
+        md.addLayout(izgara)
+
+        self.mail_ek_zip = QCheckBox("Yedek zip dosyalarını ekle")
+        self.mail_ek_zip.setToolTip("Zip içindeki Excel/PDF raporlarda cihaz kullanıcı adı ve "
+                                    "şifresi yazar.")
+        md.addWidget(self.mail_ek_zip)
+        self.mail_ipucu = QLabel()
+        self.mail_ipucu.setObjectName("soluk")
+        self.mail_ipucu.setWordWrap(True)
+        md.addWidget(self.mail_ipucu)
+
+        mb = QHBoxLayout()
+        self.mail_kuyruk = QLabel("")
+        self.mail_kuyruk.setStyleSheet("color:%s;" % tema.SARI)
+        self.mail_kuyruk_btn = ortak.buton("Bekleyenleri Gönder", "mail")
+        self.mail_kuyruk_btn.clicked.connect(self._mail_kuyruk)
+        self.mail_test_btn = ortak.buton("Test Maili Gönder", "mail")
+        self.mail_test_btn.clicked.connect(self._mail_test)
+        mail_kaydet = ortak.buton("Kaydet", None, "birincil")
+        mail_kaydet.clicked.connect(self._mail_kaydet)
+        mb.addWidget(self.mail_kuyruk)
+        mb.addWidget(self.mail_kuyruk_btn)
+        mb.addStretch(1)
+        mb.addWidget(self.mail_test_btn)
+        mb.addWidget(mail_kaydet)
+        md.addLayout(mb)
+
+        self.mail_hazir.currentTextChanged.connect(lambda _m: self._mail_hazir_uygula())
+        self.mail_kadi.editingFinished.connect(self._mail_adres_degisti)
+        self.mail_acik.toggled.connect(self._mail_alanlari)
+        return kart
+
+    def _mail_hazir_uygula(self):
+        sunucu, port, guv = mail_gonder.hazir_sunucu(self.mail_hazir.currentText(),
+                                                      self.mail_kadi.text().strip())
+        elle = self.mail_hazir.currentText() == "Elle gir"
+        if not elle:
+            if sunucu:
+                self.mail_sunucu.setText(sunucu)
+            self.mail_port.setValue(port)
+            self.mail_guvenlik.setCurrentIndex(max(0, self.mail_guvenlik.findData(guv)))
+        ipucu = {
+            "Gmail / Google Workspace": "Gmail: normal şifre çalışmaz. Google Hesabı > Güvenlik > "
+            "2 Adımlı Doğrulama'yı açın, sonra 'Uygulama şifreleri'nden 16 haneli şifre alıp "
+            "buraya yazın.",
+            "Office 365 / Outlook": "Office 365: hesapta 'SMTP AUTH' açık olmalı; çok faktörlü "
+            "doğrulama varsa uygulama şifresi gerekir.",
+            "Firma maili (hosting / cPanel)": "Firma maili: sunucu genelde mail.alanadiniz "
+            "olur (465 SSL). Farklıysa hosting firmanızın verdiği SMTP bilgisini yazın.",
+        }.get(self.mail_hazir.currentText(), "")
+        self.mail_ipucu.setText(ipucu)
+        self.mail_ipucu.setVisible(bool(ipucu))
+
+    def _mail_adres_degisti(self):
+        if self.mail_hazir.currentText().startswith("Firma maili"):
+            self._mail_hazir_uygula()
+
+    def _mail_alanlari(self, acik):
+        for w in (self.mail_hazir, self.mail_kadi, self.mail_sifre, self.mail_sunucu,
+                  self.mail_port, self.mail_guvenlik, self.mail_alicilar, self.mail_ne_zaman,
+                  self.mail_ek_zip, self.mail_test_btn):
+            w.setEnabled(acik)
+
+    def _mail_formu(self):
+        kadi = self.mail_kadi.text().strip()
+        return {"acik": self.mail_acik.isChecked(), "hazir": self.mail_hazir.currentText(),
+                "sunucu": self.mail_sunucu.text().strip(), "port": self.mail_port.value(),
+                "guvenlik": self.mail_guvenlik.currentData(), "kullanici": kadi,
+                "sifre": self.mail_sifre.text(),
+                "gonderen_adi": mail_gonder.ayar().get("gonderen_adi"),
+                "alicilar": self.mail_alicilar.text().strip() or kadi,
+                "ne_zaman": self.mail_ne_zaman.currentData(), "ek_pdf": False,
+                "ek_zip": self.mail_ek_zip.isChecked()}
+
+    def _mail_yukle(self):
+        a = mail_gonder.ayar()
+        self.mail_acik.blockSignals(True)
+        self.mail_acik.setChecked(bool(a["acik"]))
+        self.mail_acik.blockSignals(False)
+        self.mail_hazir.blockSignals(True)
+        i = self.mail_hazir.findText(a.get("hazir", ""))
+        self.mail_hazir.setCurrentIndex(i if i >= 0 else 0)
+        self.mail_hazir.blockSignals(False)
+        self.mail_kadi.setText(a.get("kullanici", ""))
+        self.mail_sifre.setText(a.get("sifre", ""))
+        self.mail_alicilar.setText(a.get("alicilar", ""))
+        self.mail_ne_zaman.setCurrentIndex(max(0, self.mail_ne_zaman.findData(a.get("ne_zaman"))))
+        self.mail_ek_zip.setChecked(bool(a.get("ek_zip")))
+        if a.get("sunucu"):
+            self.mail_sunucu.setText(a["sunucu"])
+            self.mail_port.setValue(int(a.get("port") or 465))
+            self.mail_guvenlik.setCurrentIndex(max(0, self.mail_guvenlik.findData(a.get("guvenlik"))))
+            self.mail_ipucu.hide()
+        else:
+            self._mail_hazir_uygula()
+        self._mail_alanlari(bool(a["acik"]))
+        self._mail_kuyruk_goster()
+
+    def _mail_kuyruk_goster(self):
+        n = mail_gonder.kuyruk_sayisi()
+        self.mail_kuyruk.setText("%d mail gönderilmeyi bekliyor" % n if n else "")
+        self.mail_kuyruk.setVisible(bool(n))
+        self.mail_kuyruk_btn.setVisible(bool(n))
+
+    def _mail_dogrula(self, a):
+        if not a["kullanici"] or "@" not in a["kullanici"]:
+            return "Gönderen mail adresini girin."
+        if not a["sifre"]:
+            return "Mail şifresini girin."
+        if not a["sunucu"]:
+            return "SMTP sunucusunu girin."
+        if not all("@" in x for x in mail_gonder.alici_listesi(a["alicilar"])):
+            return "Alıcı adreslerini kontrol edin."
+        return None
+
+    def _mail_kaydet(self):
+        a = self._mail_formu()
+        if a["acik"]:
+            hata = self._mail_dogrula(a)
+            if hata:
+                ortak.uyari(self, "Mail ayarları", hata)
+                return
+        mail_gonder.kaydet(a)
+        self.mail_alicilar.setText(a["alicilar"])
+        ortak.bilgi(self, "Mail ayarları", "Kaydedildi. %s" % (
+            "Otomatik yedek sonuçları %s adresine gönderilecek." % a["alicilar"] if a["acik"]
+            else "Mail bildirimi kapalı."))
+
+    def _mail_test(self):
+        a = self._mail_formu()
+        hata = self._mail_dogrula(a)
+        if hata:
+            ortak.uyari(self, "Mail ayarları", hata)
+            return
+        self.mail_test_btn.setEnabled(False)
+        self.mail_test_btn.setText("Gönderiliyor...")
+        isci = isciler.FonksiyonIscisi(mail_gonder.test_gonder, a)
+
+        def sifirla():
+            self.mail_test_btn.setEnabled(True)
+            self.mail_test_btn.setText("Test Maili Gönder")
+        isci.bitti.connect(lambda _s: (sifirla(), ortak.bilgi(
+            self, "Test maili", "Test maili gönderildi: %s\n\nGelen kutusunu (ve gereksiz/spam "
+            "klasörünü) kontrol edin. Ayarları kalıcı yapmak için 'Kaydet'e basın." % a["alicilar"])))
+        isci.hata.connect(lambda h: (sifirla(), ortak.uyari(
+            self, "Test maili gönderilemedi", h.split(": ", 1)[1] if h.startswith("MailHatasi") else h)))
+        isciler.baslat(self, isci)
+
+    def _mail_kuyruk(self):
+        self.mail_kuyruk_btn.setEnabled(False)
+        isci = isciler.FonksiyonIscisi(mail_gonder.kuyrugu_gonder)
+
+        def bitti(sonuc):
+            self.mail_kuyruk_btn.setEnabled(True)
+            gonderilen, kalan = sonuc
+            self._mail_kuyruk_goster()
+            (ortak.bilgi if not kalan else ortak.uyari)(
+                self, "Bekleyen mailler", "%d mail gönderildi%s." % (
+                    gonderilen, (", %d mail hâlâ gönderilemiyor (hata kaydına bakın)" % kalan)
+                    if kalan else ""))
+        isci.bitti.connect(bitti)
+        isci.hata.connect(lambda h: (self.mail_kuyruk_btn.setEnabled(True),
+                                     ortak.uyari(self, "Hata", h)))
+        isciler.baslat(self, isci)
 
     def _tepsi_degisti(self, acik):
         yedekleme.tepsi_kaydet(kapatinca_tepside=bool(acik))
