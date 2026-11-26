@@ -83,7 +83,8 @@ class IpEkleDialog(QDialog):
                                "Listeden markayı seçip tekrar 'Ekle'ye basın.")
 
     def cihaz(self):
-        return kesif.Cihaz(self.sonuc_marka, self.ip.text().strip(), http_port=self.port.value())
+        return kesif.Cihaz(self.sonuc_marka, self.ip.text().strip(), http_port=self.port.value(),
+                           elle_eklendi=True)
 
 
 class CihazlarSayfasi(QWidget):
@@ -246,7 +247,7 @@ class CihazlarSayfasi(QWidget):
 
     def _satir_yaz(self, satir, cihaz, secili=None):
         self.tablo.blockSignals(True)
-        kayit = cihaz.kayit_cihazi or not cihaz.model  # elle eklenen = kayıt cihazı varsayılır
+        kayit = cihaz.kayit_cihazi or cihaz.elle_eklendi  # elle eklenen = kayıt cihazı varsayılır
         sec = QTableWidgetItem()
         sec.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable | Qt.ItemIsSelectable)
         sec.setCheckState(Qt.Checked if (kayit if secili is None else secili) else Qt.Unchecked)
@@ -285,12 +286,12 @@ class CihazlarSayfasi(QWidget):
         aranan = self.arama.text().strip().lower()
         gorunen = 0
         for satir, c in enumerate(self.cihazlar):
-            kayit = c.kayit_cihazi or not c.model
+            kayit = c.kayit_cihazi or c.elle_eklendi
             metin = " ".join([c.ip, c.model, c.ad, c.sn, c.marka]).lower()
             gizle = (not self.tumu.isChecked() and not kayit) or (aranan and aranan not in metin)
             self.tablo.setRowHidden(satir, bool(gizle))
             gorunen += 0 if gizle else 1
-        diger = sum(1 for c in self.cihazlar if not (c.kayit_cihazi or not c.model))
+        diger = sum(1 for c in self.cihazlar if not (c.kayit_cihazi or c.elle_eklendi))
         self.tumu.setText("Kameraları ve diğer cihazları da göster" + (" (%d)" % diger if diger else ""))
         self.yigin.setCurrentIndex(1 if gorunen else 0)
         if self.cihazlar and not gorunen:

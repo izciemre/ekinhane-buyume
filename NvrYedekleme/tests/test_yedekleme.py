@@ -177,3 +177,19 @@ def test_lokasyon_ozeti():
     assert any(o["firma"] == "Test Firma" for o in ozet)
     for o in ozet:
         assert o["cihaz_sayisi"] >= 1 and o["son_yedek"] is not None
+
+
+def test_siniflandirma():
+    # Boş modelli Hikvision kamera (SADP'de disk/kanal yok) → kayıt cihazı DEĞİL
+    kam = kesif.Cihaz("Hikvision", "10.0.0.135", model="", disk_sayisi=0, kanal_sayisi=0)
+    assert not kam.kayit_cihazi and not kam.elle_eklendi
+    # Hikvision NVR
+    assert kesif.Cihaz("Hikvision", "10.0.0.5", model="DS-7608NI-K2").kayit_cihazi
+    # Hikvision IP kamera modeli
+    assert not kesif.Cihaz("Hikvision", "10.0.0.6", model="DS-2CD2143G0-I").kayit_cihazi
+    # Dahua XVR / NVR / kamera
+    assert kesif.Cihaz("Dahua", "10.0.1.42", model="DH-XVR1B04-I/T").kayit_cihazi
+    assert kesif.Cihaz("Dahua", "10.0.0.252", model="DHI-NVR5864-EI").kayit_cihazi
+    assert not kesif.Cihaz("Dahua", "10.0.0.9", model="IPC-HFW2431S").kayit_cihazi
+    # Elle eklenen (model bilinmiyor) → kayıt cihazı varsayılır
+    assert kesif.Cihaz("Dahua", "10.0.0.99", elle_eklendi=True).elle_eklendi

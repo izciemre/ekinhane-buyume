@@ -20,12 +20,15 @@ import requests
 TARAMA_SURESI = 4.0
 log = logging.getLogger("nvr_yedek")
 
-KAYIT_DESENI = re.compile(r"\b(NVR|DVR|XVR|HCVR|HDVR|EVS)\b|^i?DS-[789]|^i?DS-9[6-9]", re.I)
+KAYIT_DESENI = re.compile(
+    r"\b(?:NVR|DVR|XVR|HCVR|HDVR|EVS)(?:\b|\d)|\bi?DS-[789]\d|\bi?DS-9[6-9]", re.I)
+# Belirgin kamera / kapı paneli / zil modelleri (kayıt cihazı DEĞİL)
+KAMERA_DESENI = re.compile(r"\b(IPC|ITC|SD|PTZ|VTO|VTH|VTS)\b|\bi?DS-2[A-Z]|\bDH-IPC|\bDS-K", re.I)
 
 
 class Cihaz:
     def __init__(self, marka, ip, model="", sn="", ad="", http_port=80, sinif="",
-                 disk_sayisi=None, kanal_sayisi=None, mac=""):
+                 disk_sayisi=None, kanal_sayisi=None, mac="", elle_eklendi=False):
         self.marka = marka
         self.ip = ip
         self.model = model
@@ -36,12 +39,17 @@ class Cihaz:
         self.disk_sayisi = disk_sayisi
         self.kanal_sayisi = kanal_sayisi
         self.mac = mac
+        self.elle_eklendi = elle_eklendi  # IP ile elle eklenenler yedeklenmek istenir
 
     @property
     def kayit_cihazi(self):
-        """NVR/DVR mi, yoksa kamera/diğer cihaz mı? (keşif bilgisinden tahmin)"""
-        if KAYIT_DESENI.search(self.sinif or "") or KAYIT_DESENI.search(self.model or ""):
+        """NVR/DVR/XVR mi, yoksa kamera/diğer cihaz mı? (keşif bilgisinden tahmin)"""
+        metin = "%s %s" % (self.sinif or "", self.model or "")
+        if KAYIT_DESENI.search(metin):
             return True
+        # Belirgin kamera/diğer cihaz modelleri → kayıt cihazı değil
+        if KAMERA_DESENI.search(metin):
+            return False
         if (self.sinif or "").upper().startswith(("IPC", "ITC", "VTO", "VTH", "VMS", "ACS")):
             return False
         if self.disk_sayisi and self.disk_sayisi > 0:
