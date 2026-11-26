@@ -6,7 +6,7 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QHBoxLayout, QLabel, QMainWindow,
                                QPushButton, QStackedWidget, QStatusBar, QVBoxLayout, QWidget)
 
-from .. import SURUM, UYGULAMA_ADI, yedekleme
+from .. import MARKA, SURUM, UYGULAMA_ADI, yedekleme
 from . import ortak, tema
 from .ayarlar_sayfasi import AyarlarSayfasi
 from .cihazlar_sayfasi import CihazlarSayfasi
@@ -23,7 +23,7 @@ SAYFALAR = [("cihazlar", "Cihazlar", "tarama"), ("islem", "Yedekleme", "islem"),
 class AnaPencere(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("%s v%s — Dahua & Hikvision" % (UYGULAMA_ADI, SURUM))
+        self.setWindowTitle("%s — %s v%s" % (MARKA, UYGULAMA_ADI, SURUM))
         self.setWindowIcon(tema.uygulama_simgesi())
         self.setMinimumSize(980, 600)
         # Ekrana sığacak açılış boyutu (küçük ekran / yüksek ölçeklemede taşmasın)
@@ -56,7 +56,7 @@ class AnaPencere(QMainWindow):
         ad.setSpacing(0)
         a1 = QLabel("NVR Yedekleme")
         a1.setObjectName("uygulamaAdi")
-        a2 = QLabel("Dahua & Hikvision")
+        a2 = QLabel("%s  •  Dahua & Hikvision" % MARKA)
         a2.setObjectName("uygulamaAlt")
         ad.addWidget(a1)
         ad.addWidget(a2)

@@ -250,35 +250,64 @@ def simge(ad, renk="#FFFFFF", boyut=20):
     return QIcon(pm)
 
 
-def uygulama_simgesi_pixmap(boyut=256):
-    """Uygulama simgesi: lacivert yuvarlak kare üzerinde kayıt cihazı + aşağı ok."""
+MARKA_ADI = "TISE"
+
+
+def logo_dosyasi():
+    """Gerçek TISE logosu (assets/tise_logo.png) — kurulumda ve çalışırken aranır.
+
+    Bu dosyayı değiştirmeniz yeterli; kod değişmez. PNG (şeffaf zemin) önerilir.
+    """
+    import os
+    import sys
+    adaylar = []
+    if getattr(sys, "frozen", False):
+        adaylar.append(os.path.join(getattr(sys, "_MEIPASS", ""), "assets", "tise_logo.png"))
+        adaylar.append(os.path.join(os.path.dirname(sys.executable), "assets", "tise_logo.png"))
+    kok = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    adaylar.append(os.path.join(kok, "assets", "tise_logo.png"))
+    for yol in adaylar:
+        if yol and os.path.exists(yol):
+            return yol
+    return None
+
+
+def _tise_rozet(boyut):
+    """Gerçek logo yoksa kullanılan çizili TISE rozeti (lacivert kare + 'TISE')."""
+    from PySide6.QtGui import QFont
     pm = QPixmap(boyut, boyut)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.TextAntialiasing)
     s = boyut / 64.0
     p.scale(s, s)
     p.setPen(Qt.NoPen)
     p.setBrush(QColor(LACIVERT))
     p.drawRoundedRect(QRectF(2, 2, 60, 60), 14, 14)
+    # alt vurgu şeridi
     p.setBrush(QColor(VURGU))
-    p.drawRoundedRect(QRectF(2, 40, 60, 22), 14, 14)
-    p.drawRect(QRectF(2, 40, 60, 10))
-    # NVR kasası
-    p.setBrush(QColor("#FFFFFF"))
-    p.drawRoundedRect(QRectF(12, 36, 40, 14), 3, 3)
-    p.setBrush(QColor(YESIL))
-    p.drawEllipse(QPointF(18.5, 43), 2.2, 2.2)
-    p.setBrush(QColor("#94A3B8"))
-    for i in range(4):
-        p.drawRoundedRect(QRectF(27 + i * 6, 41, 4, 4), 1, 1)
-    # aşağı ok
-    p.setPen(_kalem("#FFFFFF", 4.2))
-    p.drawLine(QPointF(32, 10), QPointF(32, 28))
-    p.drawLine(QPointF(24.5, 21), QPointF(32, 28.5))
-    p.drawLine(QPointF(39.5, 21), QPointF(32, 28.5))
+    p.drawRoundedRect(QRectF(2, 48, 60, 14), 14, 14)
+    p.drawRect(QRectF(2, 48, 60, 7))
+    # TISE yazısı
+    font = QFont("Noto Sans", 19)
+    font.setBold(True)
+    font.setLetterSpacing(QFont.PercentageSpacing, 96)
+    p.setFont(font)
+    p.setPen(QColor("#FFFFFF"))
+    p.drawText(QRectF(2, 4, 60, 44), Qt.AlignCenter, "TISE")
     p.end()
     return pm
+
+
+def uygulama_simgesi_pixmap(boyut=256):
+    """Uygulama/kurulum logosu: gerçek TISE logosu varsa o, yoksa çizili TISE rozeti."""
+    yol = logo_dosyasi()
+    if yol:
+        kaynak = QPixmap(yol)
+        if not kaynak.isNull():
+            return kaynak.scaled(boyut, boyut, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    return _tise_rozet(boyut)
 
 
 def uygulama_simgesi():

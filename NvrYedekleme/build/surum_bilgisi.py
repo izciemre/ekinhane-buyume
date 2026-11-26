@@ -12,12 +12,12 @@ metin = """VSVersionInfo(
                     fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[
     StringFileInfo([StringTable('041F04B0', [
-      StringStruct('CompanyName', 'NVR Yedekleme'),
-      StringStruct('FileDescription', 'NVR Yedekleme - Dahua & Hikvision yapilandirma yedegi'),
+      StringStruct('CompanyName', 'TISE'),
+      StringStruct('FileDescription', 'TISE NVR Yedekleme - Dahua & Hikvision yapilandirma yedegi'),
       StringStruct('FileVersion', '%(s)s'),
       StringStruct('InternalName', 'NVR_Yedekleme'),
       StringStruct('OriginalFilename', 'NVR_Yedekleme.exe'),
-      StringStruct('ProductName', 'NVR Yedekleme'),
+      StringStruct('ProductName', 'TISE NVR Yedekleme'),
       StringStruct('ProductVersion', '%(s)s')])]),
     VarFileInfo([VarStruct('Translation', [1055, 1200])])
   ]

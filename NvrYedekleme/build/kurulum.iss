@@ -7,18 +7,19 @@
   #define Surum "4.0.0"
 #endif
 #define UygAd "NVR Yedekleme"
+#define Marka "TISE"
 #define UygExe "NVR_Yedekleme.exe"
 #define GorevAdi "NVR_Otomatik_Yedek"
 
 [Setup]
 ; AppId sabit kalmalı: yeni sürüm kurulunca eskisinin üzerine güncelleme yapar.
 AppId={{6F0B2C4E-8A3D-4E61-9B57-2D7C1A9E5F30}
-AppName={#UygAd}
+AppName={#Marka} {#UygAd}
 AppVersion={#Surum}
 AppVerName={#UygAd} {#Surum}
-AppPublisher=NVR Yedekleme
-DefaultDirName={autopf}\{#UygAd}
-DefaultGroupName={#UygAd}
+AppPublisher=TISE
+DefaultDirName={autopf}\{#Marka} {#UygAd}
+DefaultGroupName={#Marka} {#UygAd}
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible

@@ -35,7 +35,7 @@ class _PDF(FPDF):
         self.set_y(-14)
         self.set_font("Noto", "I", 8)
         self.set_text_color(*GRI)
-        self.cell(0, 6, "NVR Yedekleme  •  %s  •  Sayfa %d" % (self.baslik_alt, self.page_no()),
+        self.cell(0, 6, "TISE NVR Yedekleme  •  %s  •  Sayfa %d" % (self.baslik_alt, self.page_no()),
                   align="C")
 
 
