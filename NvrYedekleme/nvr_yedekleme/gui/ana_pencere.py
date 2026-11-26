@@ -90,7 +90,8 @@ class AnaPencere(QMainWindow):
             self.nav[anahtar] = b
             self.yigin.addWidget(self.sayfalar[anahtar])
         ud.addStretch(1)
-        alt = QLabel("Dahua & Hikvision  ·  v%s" % SURUM)
+        alt = QLabel("v%s" % SURUM)
+        alt.setToolTip("Dahua & Hikvision kayıt cihazı yedekleme")
         alt.setObjectName("uygulamaAlt")
         ud.addWidget(alt)
         dikey.addWidget(ust)

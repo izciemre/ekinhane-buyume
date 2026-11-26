@@ -264,6 +264,9 @@ def simge(ad, renk="#FFFFFF", boyut=20):
         p.drawLine(QPointF(7, 7), QPointF(17, 17)); p.drawLine(QPointF(17, 7), QPointF(7, 17))
     elif ad == "bekle":
         p.drawEllipse(QPointF(12, 12), 8, 8)
+    elif ad == "ara":  # büyüteç
+        p.drawEllipse(QPointF(10.5, 10.5), 6, 6)
+        p.drawLine(QPointF(15, 15), QPointF(20, 20))
     elif ad == "ping":  # yayılan sinyal
         p.setBrush(QColor(renk)); p.drawEllipse(QPointF(12, 15), 1.8, 1.8); p.setBrush(Qt.NoBrush)
         p.drawArc(QRectF(7, 10, 10, 10), 30 * 16, 120 * 16)
