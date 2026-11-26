@@ -146,6 +146,10 @@ class AnaPencere(QMainWindow):
     def arka_plan_islerini_durdur(self, sure_ms=4000):
         """Kapanışta çalışan iş parçacıklarına dur de ve kısa süre bekle."""
         from PySide6.QtCore import QThread
+        # Açık ping pencereleri: arkada ping.exe süreci kalmasın
+        from .ping_penceresi import PingPenceresi
+        for pencere in self.findChildren(PingPenceresi):
+            pencere.close()
         for sayfa in [self] + list(self.sayfalar.values()):
             for is_parcacigi, isci in list(sayfa.__dict__.get("_isciler", [])):
                 isci.iptal.set()

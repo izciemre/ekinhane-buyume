@@ -115,6 +115,9 @@ QProgressBar {{ background: {KENARLIK}; border: none; border-radius: 2px; max-he
 QProgressBar::chunk {{ background: {VURGU}; border-radius: 2px; }}
 QCheckBox {{ spacing: 7px; }}
 QScrollArea {{ border: none; background: transparent; }}
+QMenu {{ background: white; border: 1px solid {KENARLIK_KOYU}; border-radius: 6px; padding: 4px; }}
+QMenu::item {{ padding: 7px 16px 7px 10px; border-radius: 4px; }}
+QMenu::item:selected {{ background: {ZEMIN}; color: {METIN}; }}
 QToolTip {{ background: {METIN}; color: white; border: none; padding: 5px 8px; }}
 QTabWidget::pane {{ border: none; }}
 QStatusBar {{ background: white; border-top: 1px solid {KENARLIK}; color: {METIN_SOLUK}; }}
@@ -261,6 +264,16 @@ def simge(ad, renk="#FFFFFF", boyut=20):
         p.drawLine(QPointF(7, 7), QPointF(17, 17)); p.drawLine(QPointF(17, 7), QPointF(7, 17))
     elif ad == "bekle":
         p.drawEllipse(QPointF(12, 12), 8, 8)
+    elif ad == "ping":  # yayılan sinyal
+        p.setBrush(QColor(renk)); p.drawEllipse(QPointF(12, 15), 1.8, 1.8); p.setBrush(Qt.NoBrush)
+        p.drawArc(QRectF(7, 10, 10, 10), 30 * 16, 120 * 16)
+        p.drawArc(QRectF(3, 6, 18, 18), 30 * 16, 120 * 16)
+    elif ad == "web":  # küre
+        p.drawEllipse(QPointF(12, 12), 9, 9)
+        p.drawEllipse(QRectF(8, 3, 8, 18))
+        p.drawLine(QPointF(3, 12), QPointF(21, 12))
+    elif ad == "dur":
+        p.setBrush(QColor(renk)); p.drawRoundedRect(QRectF(7, 7, 10, 10), 1.5, 1.5)
     elif ad == "kalkan":
         yol = QPainterPath(); yol.moveTo(12, 3); yol.lineTo(20, 6); yol.lineTo(20, 12)
         yol.quadTo(20, 18, 12, 21); yol.quadTo(4, 18, 4, 12); yol.lineTo(4, 6); yol.closeSubpath()

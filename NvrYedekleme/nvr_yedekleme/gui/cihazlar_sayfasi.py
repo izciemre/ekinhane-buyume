@@ -2,15 +2,15 @@
 
 import ipaddress
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                                QFormLayout, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
-                               QLineEdit, QProgressBar, QSpinBox, QStackedLayout, QTableWidget,
+                               QLineEdit, QMenu, QProgressBar, QSpinBox, QStackedLayout, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .. import kesif, yedekleme
-from . import isciler, ortak, tema
+from . import isciler, ortak, ping_penceresi, tema
 
 SUTUNLAR = ["", "Marka", "IP Adresi", "Port", "Model", "Cihaz Adı", "Seri No", "Tür",
             "Kullanıcı", "Şifre"]
@@ -136,6 +136,13 @@ class CihazlarSayfasi(QWidget):
         self.sifre_btn = ortak.buton("Toplu Şifre Gir", "kalkan",
                                      ipucu="Seçili her cihaza ayrı kullanıcı adı/şifre girin ve test edin")
         self.sifre_btn.clicked.connect(self.toplu_sifre)
+        self.ping_btn = ortak.buton("Ping", "ping",
+                                    ipucu="Seçili satırdaki cihaza pencere kapatılana kadar sürekli "
+                                          "ping atar (ping -t).\nSatır seçili değilse IP adresi sorar.")
+        self.ping_btn.clicked.connect(self.ping_at)
+        self.web_btn = ortak.buton("Web'de Aç", "web",
+                                   ipucu="Seçili satırdaki cihazın web arayüzünü tarayıcıda açar")
+        self.web_btn.clicked.connect(self.webde_ac)
         self.tumu = QCheckBox("Kameraları ve diğer cihazları da göster")
         self.tumu.toggled.connect(self._filtrele)
         self.arama = QLineEdit()
@@ -146,6 +153,8 @@ class CihazlarSayfasi(QWidget):
         arac.addWidget(self.tara_btn)
         arac.addWidget(self.ekle_btn)
         arac.addWidget(self.sifre_btn)
+        arac.addWidget(self.ping_btn)
+        arac.addWidget(self.web_btn)
         arac.addSpacing(10)
         arac.addWidget(self.tumu)
         arac.addStretch(1)
@@ -189,6 +198,8 @@ class CihazlarSayfasi(QWidget):
         self._esnek = ortak.EsnekSutunlar(self.tablo, {S_MODEL: 175, S_AD: 130, S_SN: 180})
         self.tablo.verticalHeader().setDefaultSectionSize(36)
         self.tablo.itemChanged.connect(self._secim_degisti)
+        self.tablo.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tablo.customContextMenuRequested.connect(self._sag_tik)
         self.yigin.addWidget(bos_kap)
         self.yigin.addWidget(self.tablo)
         d.addWidget(yigin_kap, 1)
@@ -343,6 +354,60 @@ class CihazlarSayfasi(QWidget):
             kayit = sum(1 for c in bulunanlar if c.kayit_cihazi)
             self.window().durum_yaz("Tarama bitti: %d kayıt cihazı, %d diğer cihaz bulundu."
                                     % (kayit, len(bulunanlar) - kayit))
+
+    def _aktif_satir(self):
+        """İmlecin / seçimin olduğu görünür satır (yoksa None)."""
+        s = self.tablo.currentRow()
+        if s < 0 or self.tablo.isRowHidden(s) or s >= len(self.cihazlar):
+            secili = [i.row() for i in self.tablo.selectionModel().selectedRows()
+                      if not self.tablo.isRowHidden(i.row())]
+            s = secili[0] if secili else -1
+        return s if 0 <= s < len(self.cihazlar) else None
+
+    def _port(self, satir):
+        try:
+            return int(self.tablo.item(satir, S_PORT).text() or 80)
+        except (ValueError, AttributeError):
+            return 80
+
+    def ping_at(self, satir=None):
+        satir = self._aktif_satir() if satir is None or isinstance(satir, bool) else satir
+        if satir is None:
+            ping_penceresi.ping_ac(self)
+            return
+        c = self.cihazlar[satir]
+        baslik = " · ".join(x for x in (c.marka, c.model or c.sinif, c.ad) if x)
+        ping_penceresi.ping_ac(self, c.ip, baslik)
+
+    def webde_ac(self, satir=None):
+        satir = self._aktif_satir() if satir is None or isinstance(satir, bool) else satir
+        if satir is None:
+            ortak.uyari(self, "Cihaz seçilmedi", "Web arayüzünü açmak için tablodan bir cihaz seçin.")
+            return
+        c = self.cihazlar[satir]
+        port = self._port(satir)
+        if port == 443:
+            adres = "https://%s" % c.ip
+        elif port == 80:
+            adres = "http://%s" % c.ip
+        else:
+            adres = "http://%s:%d" % (c.ip, port)
+        QDesktopServices.openUrl(QUrl(adres))
+        if hasattr(self.window(), "durum_yaz"):
+            self.window().durum_yaz("Tarayıcıda açıldı: %s" % adres)
+
+    def _sag_tik(self, konum):
+        satir = self.tablo.rowAt(konum.y())
+        if satir < 0 or satir >= len(self.cihazlar):
+            return
+        self.tablo.selectRow(satir)
+        c = self.cihazlar[satir]
+        menu = QMenu(self)
+        menu.addAction(tema.simge("ping", tema.MAVI, 16), "Ping at (sürekli)  —  %s" % c.ip,
+                       lambda: self.ping_at(satir))
+        menu.addAction(tema.simge("web", tema.MAVI, 16), "Web'de aç",
+                       lambda: self.webde_ac(satir))
+        menu.exec(self.tablo.viewport().mapToGlobal(konum))
 
     def ip_ekle(self):
         dlg = IpEkleDialog(self)

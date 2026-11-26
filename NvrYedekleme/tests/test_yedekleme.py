@@ -193,3 +193,15 @@ def test_siniflandirma():
     assert not kesif.Cihaz("Dahua", "10.0.0.9", model="IPC-HFW2431S").kayit_cihazi
     # Elle eklenen (model bilinmiyor) → kayıt cihazı varsayılır
     assert kesif.Cihaz("Dahua", "10.0.0.99", elle_eklendi=True).elle_eklendi
+
+
+def test_ping_satir_cozumle():
+    from nvr_yedekleme.gui.ping_penceresi import satir_cozumle
+    assert satir_cozumle("192.168.1.10 yanıtı: bayt=32 süre=3ms TTL=64") == ("ok", 3.0)
+    assert satir_cozumle("192.168.1.10 yanıtı: bayt=32 süre<1ms TTL=64") == ("ok", 1.0)
+    assert satir_cozumle("Reply from 10.0.0.5: bytes=32 time=12ms TTL=128") == ("ok", 12.0)
+    assert satir_cozumle("64 bytes from 10.0.0.5: icmp_seq=1 ttl=64 time=0.045 ms") == ("ok", 0.045)
+    assert satir_cozumle("İstek zaman aşımına uğradı.") == ("hata", None)
+    assert satir_cozumle("Request timed out.") == ("hata", None)
+    assert satir_cozumle("192.168.1.1 yanıtı: Hedef ana bilgisayara ulaşılamıyor.") == ("hata", None)
+    assert satir_cozumle("Pinging 10.0.0.5 with 32 bytes of data:") == (None, None)
