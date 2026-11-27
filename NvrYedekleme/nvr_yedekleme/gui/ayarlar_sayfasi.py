@@ -353,7 +353,9 @@ class AyarlarSayfasi(QWidget):
             self, "Test maili", "Test maili gönderildi: %s\n\nGelen kutusunu (ve gereksiz/spam "
             "klasörünü) kontrol edin. Ayarları kalıcı yapmak için 'Kaydet'e basın." % a["alicilar"])))
         isci.hata.connect(lambda h: (sifirla(), ortak.uyari(
-            self, "Test maili gönderilemedi", h.split(": ", 1)[1] if h.startswith("MailHatasi") else h)))
+            self, "Test maili gönderilemedi",
+            (h.split(": ", 1)[1] if h.startswith("MailHatasi") and ": " in h else h)
+            or "Bilinmeyen hata")))
         isciler.baslat(self, isci)
 
     def _mail_kuyruk(self):

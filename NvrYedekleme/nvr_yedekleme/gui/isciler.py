@@ -1,9 +1,15 @@
-"""Arka plan işleri (arayüz donmasın diye ayrı iş parçacığında)."""
+"""Arka plan işleri (arayüz donmasın diye ayrı iş parçacığında).
+
+ÖNEMLİ: İş ayrı bir iş parçacığında çalışır; sonuç (bitti/hata) ise ANA iş parçacığında
+yeniden yayınlanır. Böylece bu sinyallere bağlı slotlar — düz lambda olsalar bile — ana
+iş parçacığında çalışır ve içlerinden pencere/mesaj kutusu açmak programı çökertmez.
+(PySide'da QObject olmayan bir slot, sinyal worker'dan yayınlanırsa worker'da çalışırdı.)
+"""
 
 import logging
 import threading
 
-from PySide6.QtCore import QObject, QThread, Signal
+from PySide6.QtCore import QObject, Signal
 
 from .. import kesif, yedekleme
 
@@ -11,37 +17,53 @@ log = logging.getLogger("nvr_yedek")
 
 
 class _Isci(QObject):
+    # Dışarıya açık sinyaller — her zaman ANA iş parçacığında yayınlanır
     bitti = Signal(object)
     hata = Signal(str)
+    # İç sinyaller — worker iş parçacığından yayınlanır, ana iş parçacığına taşınır
+    _ic_bitti = Signal(object)
+    _ic_hata = Signal(str)
 
     def __init__(self):
         super().__init__()
         self.iptal = threading.Event()
+        # isci ana iş parçacığında yaşar; iç sinyal worker'dan gelince bağlantı "queued"
+        # olur ve açık sinyal ana iş parçacığında yeniden yayınlanır.
+        self._ic_bitti.connect(self.bitti)
+        self._ic_hata.connect(self.hata)
 
     def calis(self):  # alt sınıflar doldurur
         raise NotImplementedError
 
     def _calistir(self):
         try:
-            self.bitti.emit(self.calis())
+            self._ic_bitti.emit(self.calis())
         except Exception as h:  # noqa: BLE001
             log.exception("Arka plan işi hata verdi")
-            self.hata.emit("%s: %s" % (type(h).__name__, h))
+            self._ic_hata.emit("%s: %s" % (type(h).__name__, h))
 
 
 def baslat(sahip, isci):
-    """İşçiyi yeni QThread'de başlatır; referansları sahip üzerinde tutar."""
-    is_parcacigi = QThread(sahip)
-    isci.moveToThread(is_parcacigi)
-    is_parcacigi.started.connect(isci._calistir)
-    isci.bitti.connect(is_parcacigi.quit)
-    isci.hata.connect(is_parcacigi.quit)
-    is_parcacigi.finished.connect(is_parcacigi.deleteLater)
+    """İşçiyi ayrı bir iş parçacığında çalıştırır; sonuç ana iş parçacığında yayınlanır.
+
+    isci ANA iş parçacığında kalır (moveToThread yok); yalnızca calis() ayrı iş
+    parçacığında döner. Referanslar iş bitene kadar `sahip` üzerinde tutulur.
+    """
     liste = sahip.__dict__.setdefault("_isciler", [])
-    liste.append((is_parcacigi, isci))
-    is_parcacigi.finished.connect(lambda: liste.remove((is_parcacigi, isci))
-                                  if (is_parcacigi, isci) in liste else None)
-    is_parcacigi.start()
+    kayit = [isci, None]
+
+    def temizle(*_):
+        if kayit in liste:
+            liste.remove(kayit)
+
+    # Temizlik, ana iş parçacığında yayınlanan açık sinyallere bağlanır (güvenli).
+    isci.bitti.connect(temizle)
+    isci.hata.connect(temizle)
+
+    t = threading.Thread(target=isci._calistir, name="nvr-isci", daemon=True)
+    kayit[1] = t
+    liste.append(kayit)
+    t.start()
     return isci
 
 

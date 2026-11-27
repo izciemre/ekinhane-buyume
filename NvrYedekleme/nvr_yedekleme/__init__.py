@@ -1,5 +1,5 @@
 """NVR Yedekleme — Dahua & Hikvision kayıt cihazı yapılandırma yedekleme aracı."""
 
-SURUM = "4.7.0"
+SURUM = "4.7.1"
 UYGULAMA_ADI = "NVR Yedekleme"
 MARKA = "TISE"
