@@ -86,10 +86,28 @@ def hazir_sunucu(hazir_adi, mail_adresi):
 
 # --------------------------------------------------------------------------- gönderme
 
-def _smtp_hata_metni(h):
+def _gmail_mi(a):
+    kadi = (a or {}).get("kullanici", "") or ""
+    sunucu = (a or {}).get("sunucu", "") or ""
+    return "gmail.com" in sunucu.lower() or kadi.lower().endswith("@gmail.com")
+
+
+UYGULAMA_SIFRESI_IPUCU = (
+    "\n\nGmail için NORMAL şifre çalışmaz; 16 haneli 'uygulama şifresi' gerekir:\n"
+    "  1) Google Hesabı → Güvenlik → '2 Adımlı Doğrulama'yı açın.\n"
+    "  2) 'Uygulama şifreleri'ne girip yeni bir şifre oluşturun.\n"
+    "  3) Çıkan 16 haneli şifreyi (boşlukları önemli değil) buraya Şifre alanına yazın.")
+
+
+def _smtp_hata_metni(h, a=None):
     if isinstance(h, smtplib.SMTPAuthenticationError):
-        return ("Kullanıcı adı / şifre kabul edilmedi. Gmail ve Office 365'te normal şifre yerine "
-                "'uygulama şifresi' gerekir.")
+        metin = "Kullanıcı adı / şifre kabul edilmedi."
+        return metin + (UYGULAMA_SIFRESI_IPUCU if _gmail_mi(a) else
+                        " Gmail ve Office 365'te normal şifre yerine 'uygulama şifresi' gerekir.")
+    if isinstance(h, smtplib.SMTPServerDisconnected):
+        metin = "Sunucu bağlantıyı beklenmedik şekilde kapattı (genellikle şifre/giriş reddi)."
+        return metin + (UYGULAMA_SIFRESI_IPUCU if _gmail_mi(a) else
+                        " Kullanıcı adı ve şifreyi, güvenlik (SSL/STARTTLS) ve port seçimini kontrol edin.")
     if isinstance(h, smtplib.SMTPRecipientsRefused):
         return "Alıcı adresi reddedildi: %s" % ", ".join(h.recipients)
     if isinstance(h, smtplib.SMTPSenderRefused):
@@ -117,7 +135,10 @@ def _baglan(a):
             s.starttls(context=baglam)
             s.ehlo()
     if a.get("kullanici") and a.get("sifre"):
-        s.login(a["kullanici"].strip(), a["sifre"])
+        sifre = a["sifre"]
+        if _gmail_mi(a):
+            sifre = sifre.replace(" ", "")  # Gmail uygulama şifresi boşluksuzdur
+        s.login(a["kullanici"].strip(), sifre)
     return s
 
 
@@ -168,7 +189,7 @@ def _gonder_mesaj(a, m):
     except MailHatasi:
         raise
     except Exception as h:  # noqa: BLE001
-        raise MailHatasi(_smtp_hata_metni(h)) from None
+        raise MailHatasi(_smtp_hata_metni(h, a)) from None
 
 
 def test_gonder(a):
