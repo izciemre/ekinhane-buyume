@@ -30,6 +30,7 @@ KIRMIZI = "#DC2626"
 KIRMIZI_ACIK = "#FEE2E2"
 DAHUA_RENK = "#EA580C"
 HIK_RENK = "#0284C7"
+MILESIGHT_RENK = "#DB2777"
 
 QSS = f"""
 * {{ font-family: "@YAZI@"; font-size: 10pt; color: {METIN}; }}

@@ -37,7 +37,7 @@ class IpEkleDialog(QDialog):
         self.port.setRange(1, 65535)
         self.port.setValue(80)
         self.marka = QComboBox()
-        self.marka.addItems(["Otomatik tespit", "Dahua", "Hikvision"])
+        self.marka.addItems(["Otomatik tespit", "Dahua", "Hikvision", "Milesight (ONVIF)"])
         form.addRow("IP adresi", self.ip)
         form.addRow("HTTP portu", self.port)
         form.addRow("Marka", self.marka)
@@ -63,7 +63,7 @@ class IpEkleDialog(QDialog):
                 self.durum.setText("Geçerli bir IP adresi veya alan adı girin.")
                 return
         if self.marka.currentIndex() > 0:
-            self.sonuc_marka = self.marka.currentText()
+            self.sonuc_marka = self.marka.currentText().split(" (")[0]  # "Milesight (ONVIF)" → "Milesight"
             self.accept()
             return
         self.durum.setText("Marka tespit ediliyor...")
@@ -94,7 +94,7 @@ class CihazlarSayfasi(QWidget):
         super().__init__()
         self.cihazlar = []  # Cihaz listesi (tablo satırlarıyla aynı sıra)
         sayfa, d = ortak.sayfa_iskeleti(
-            "Cihazlar", "Ağdaki Dahua ve Hikvision kayıt cihazlarını bulun, seçin ve tek tıkla "
+            "Cihazlar", "Ağdaki Dahua, Hikvision ve Milesight (ONVIF) kayıt cihazlarını bulun, seçin ve "
                         "tüm yapılandırmalarının yedeğini alın.")
         dis = QVBoxLayout(self)
         dis.setContentsMargins(0, 0, 0, 0)
@@ -277,7 +277,7 @@ class CihazlarSayfasi(QWidget):
         sec.setCheckState(Qt.Checked if (kayit if secili is None else secili) else Qt.Unchecked)
         self.tablo.setItem(satir, S_SEC, sec)
         marka = self._hucre(cihaz.marka)
-        marka.setForeground(QColor(tema.DAHUA_RENK if cihaz.marka == "Dahua" else tema.HIK_RENK))
+        marka.setForeground(QColor(tema.DAHUA_RENK if cihaz.marka == "Dahua" else tema.HIK_RENK if cihaz.marka == "Hikvision" else tema.MILESIGHT_RENK))
         f = marka.font(); f.setBold(True); marka.setFont(f)
         self.tablo.setItem(satir, S_MARKA, marka)
         self.tablo.setItem(satir, S_IP, self._hucre(cihaz.ip))
@@ -621,7 +621,7 @@ class TopluSifreDialog(QDialog):
             ip.setFlags(Qt.ItemIsEnabled)
             marka = QTableWidgetItem(c.marka)
             marka.setFlags(Qt.ItemIsEnabled)
-            marka.setForeground(QColor(tema.DAHUA_RENK if c.marka == "Dahua" else tema.HIK_RENK))
+            marka.setForeground(QColor(tema.DAHUA_RENK if c.marka == "Dahua" else tema.HIK_RENK if c.marka == "Hikvision" else tema.MILESIGHT_RENK))
             self.tablo.setItem(i, self.D_IP, ip)
             self.tablo.setItem(i, self.D_MARKA, marka)
             self.tablo.setItem(i, self.D_KADI, QTableWidgetItem(kadi or k_kay or varsayilan_kadi))

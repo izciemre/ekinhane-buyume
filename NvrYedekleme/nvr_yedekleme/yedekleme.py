@@ -149,8 +149,14 @@ def bir_cihazi_yedekle(cihaz, kadi, sifre, firma="", kamera_sifreleri=None, iler
         os.makedirs(ham_klasor, exist_ok=True)
         if cihaz.marka == "Dahua":
             toplayici, ayristir = DahuaToplayici(cihaz.ip, cihaz.http_port, kadi, sifre), dahua_ayristir
-        else:
+        elif cihaz.marka == "Hikvision":
             toplayici, ayristir = HikToplayici(cihaz.ip, cihaz.http_port, kadi, sifre), hik_ayristir
+        else:
+            # Milesight ve diğer ONVIF uyumlu cihazlar
+            from . import onvif
+            toplayici = onvif.OnvifIstemci(cihaz.ip, cihaz.http_port, kadi, sifre,
+                                           getattr(cihaz, "xaddr", ""))
+            ayristir = onvif.onvif_ayristir
 
         bildir("Cihaza bağlanılıyor...", 2)
         ham, eksik = toplayici.ham_cek(

@@ -1,6 +1,6 @@
 # NVR Yedekleme — Masaüstü Uygulaması (v4)
 
-Ağdaki **Dahua** ve **Hikvision** kayıt cihazlarını (NVR/DVR/XVR) bulup tüm yapılandırma
+Ağdaki **Dahua**, **Hikvision** ve **Milesight** (ONVIF) kayıt cihazlarını (NVR/DVR/XVR) bulup tüm yapılandırma
 bilgilerinin yedeğini alan Windows masaüstü uygulaması. Eski komut satırı aracının
 (`NVR_Yedekleme.exe` v3) tüm işlevleri korunmuştur; aynı yedek formatını üretir ve eski
 `nvr_yapilandirma.json` / `kamera_sifreleri.json` dosyalarını okur.
@@ -103,6 +103,23 @@ nvr_yedekleme/
 build/kurulum.iss           Inno Setup kurulum betiği
 tests/                      sahte NVR sunucusu + testler
 ```
+
+
+## Milesight / ONVIF cihazları
+
+Milesight NVR ve kameraları (ve diğer ONVIF uyumlu cihazlar) **ONVIF** standardı üzerinden
+desteklenir:
+
+- **Keşif:** WS-Discovery (UDP 3702) — ağ taramasında otomatik bulunur.
+- **Yedeklenen bilgiler:** cihaz bilgisi (üretici, model, seri no, firmware), ağ ayarları
+  (IP, maske, ağ geçidi, DNS, NTP, MAC, hostname, HTTP/RTSP portları), kanal/kamera listesi
+  (kodek, çözünürlük, FPS, bit hızı) ve kullanıcı adları. Çekilen tüm ONVIF yanıtlarının ham
+  XML'i de zip içine kaydedilir.
+- **ONVIF'in sınırı:** Standart olduğu için disk/RAID durumu, kayıt planları ve markaya özel
+  ayrıntılar ONVIF'te yoktur (bunlar yalnızca Dahua/Hikvision'ın kendi API'lerinde alınır).
+
+**Cihazda ONVIF açık olmalı:** Milesight NVR/kamera arayüzünde ONVIF etkinleştirilmeli ve
+gerekiyorsa bir ONVIF kullanıcısı tanımlanmalıdır. Yedeklemede o kullanıcı adı/şifresi kullanılır.
 
 ## v3 (komut satırı) → v4 farkları
 

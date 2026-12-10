@@ -21,15 +21,16 @@ TARAMA_SURESI = 4.0
 log = logging.getLogger("nvr_yedek")
 
 KAYIT_DESENI = re.compile(
-    r"\b(?:NVR|DVR|XVR|HCVR|HDVR|EVS)(?:\b|\d)|\bi?DS-[789]\d|\bi?DS-9[6-9]", re.I)
+    r"\b(?:NVR|DVR|XVR|HCVR|HDVR|EVS)(?:\b|\d)|\bi?DS-[789]\d|\bi?DS-9[6-9]|\bMS-N\d", re.I)
 # Belirgin kamera / kapı paneli / zil modelleri (kayıt cihazı DEĞİL)
-KAMERA_DESENI = re.compile(r"\b(IPC|ITC|SD|PTZ|VTO|VTH|VTS)\b|\bi?DS-2[A-Z]|\bDH-IPC|\bDS-K", re.I)
+KAMERA_DESENI = re.compile(
+    r"\b(IPC|ITC|SD|PTZ|VTO|VTH|VTS)\b|\bi?DS-2[A-Z]|\bDH-IPC|\bDS-K|\bMS-C\d", re.I)
 
 
 class Cihaz:
     def __init__(self, marka, ip, model="", sn="", ad="", http_port=80, sinif="",
                  disk_sayisi=None, kanal_sayisi=None, mac="", elle_eklendi=False, maske="",
-                 gecit=""):
+                 gecit="", xaddr=""):
         self.marka = marka
         self.ip = ip
         self.model = model
@@ -43,6 +44,7 @@ class Cihaz:
         self.elle_eklendi = elle_eklendi  # IP ile elle eklenenler yedeklenmek istenir
         self.maske = maske   # alt ağ maskesi (keşiften)
         self.gecit = gecit   # varsayılan ağ geçidi (keşiften)
+        self.xaddr = xaddr   # ONVIF device_service adresi (Milesight/ONVIF cihazlar)
 
     @property
     def anahtar(self):
@@ -264,8 +266,18 @@ def hik_tara(sure=TARAMA_SURESI, iptal=None):
     return list(bulunan.values())
 
 
+def onvif_tara(sure=TARAMA_SURESI, iptal=None):
+    """ONVIF (Milesight vb.) cihazları WS-Discovery ile bulur → [Cihaz]."""
+    from . import onvif
+    cihazlar = []
+    for b in onvif.ws_discovery_tara(sure, iptal):
+        cihazlar.append(Cihaz(marka=b["marka"], ip=b["ip"], model=b.get("model", ""),
+                              ad=b.get("ad", ""), xaddr=b.get("xaddr", "")))
+    return cihazlar
+
+
 def agi_tara(sure=TARAMA_SURESI, iptal=None):
-    """Dahua ve Hikvision taramasını paralel yapar, IP sırasına göre döner."""
+    """Dahua, Hikvision ve ONVIF (Milesight) taramasını paralel yapar, IP sırasına göre döner."""
     sonuclar = {}
 
     def calis(ad, fonk):
@@ -275,10 +287,20 @@ def agi_tara(sure=TARAMA_SURESI, iptal=None):
             log.exception("%s taramasi hata verdi", ad)
             sonuclar[ad] = []
 
-    is1 = threading.Thread(target=calis, args=("dahua", dahua_tara), daemon=True)
-    is2 = threading.Thread(target=calis, args=("hik", hik_tara), daemon=True)
-    is1.start(); is2.start(); is1.join(); is2.join()
-    return sorted(sonuclar.get("dahua", []) + sonuclar.get("hik", []), key=ip_sirasi)
+    isler = [threading.Thread(target=calis, args=(ad, fonk), daemon=True)
+             for ad, fonk in (("dahua", dahua_tara), ("hik", hik_tara), ("onvif", onvif_tara))]
+    for i in isler:
+        i.start()
+    for i in isler:
+        i.join()
+
+    yerli = sonuclar.get("dahua", []) + sonuclar.get("hik", [])
+    yerli_ip = {c.ip for c in yerli}
+    # ONVIF'te bulunan Dahua/Hikvision cihazlar yerli taramayla zaten tam alınır; ONVIF
+    # kopyasını ele (aynı IP veya marka Dahua/Hikvision ise).
+    onvif_ek = [c for c in sonuclar.get("onvif", [])
+                if c.ip not in yerli_ip and c.marka not in ("Dahua", "Hikvision")]
+    return sorted(yerli + onvif_ek, key=ip_sirasi)
 
 
 def marka_tespit(ip, port=80):
@@ -294,5 +316,12 @@ def marka_tespit(ip, port=80):
         if r.status_code == 401 or "<DeviceInfo" in r.text:
             return "Hikvision"
     except requests.RequestException:
+        pass
+    # ONVIF (Milesight vb.)
+    try:
+        from . import onvif
+        if onvif.erisilebilir_mi(ip, port):
+            return "Milesight"
+    except Exception:  # noqa: BLE001
         pass
     return ""
