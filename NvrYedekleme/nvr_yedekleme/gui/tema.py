@@ -31,6 +31,9 @@ KIRMIZI_ACIK = "#FEE2E2"
 DAHUA_RENK = "#EA580C"
 HIK_RENK = "#0284C7"
 MILESIGHT_RENK = "#DB2777"
+NEUTRON_RENK = "#7C3AED"
+XM_RENK = "#0D9488"
+ONVIF_RENK = "#64748B"
 
 QSS = f"""
 * {{ font-family: "@YAZI@"; font-size: 10pt; color: {METIN}; }}
@@ -360,3 +363,11 @@ def uygulama_simgesi():
     for b in (16, 24, 32, 48, 64, 128, 256):
         ikon.addPixmap(uygulama_simgesi_pixmap(b))
     return ikon
+
+
+MARKA_RENKLERI = {"Dahua": DAHUA_RENK, "Neutron": DAHUA_RENK, "Amcrest": DAHUA_RENK,
+                  "Hikvision": HIK_RENK, "Milesight": MILESIGHT_RENK, "Xiongmai": XM_RENK}
+
+
+def marka_rengi(marka):
+    return MARKA_RENKLERI.get(marka, ONVIF_RENK)

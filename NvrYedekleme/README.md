@@ -1,6 +1,6 @@
 # NVR Yedekleme — Masaüstü Uygulaması (v4)
 
-Ağdaki **Dahua**, **Hikvision** ve **Milesight** (ONVIF) kayıt cihazlarını (NVR/DVR/XVR) bulup tüm yapılandırma
+Ağdaki **Dahua**, **Hikvision**, **Milesight** (ONVIF), **Xiongmai/XMEye** ve **Neutron** kayıt cihazlarını (NVR/DVR/XVR) bulup tüm yapılandırma
 bilgilerinin yedeğini alan Windows masaüstü uygulaması. Eski komut satırı aracının
 (`NVR_Yedekleme.exe` v3) tüm işlevleri korunmuştur; aynı yedek formatını üretir ve eski
 `nvr_yapilandirma.json` / `kamera_sifreleri.json` dosyalarını okur.
@@ -104,6 +104,23 @@ build/kurulum.iss           Inno Setup kurulum betiği
 tests/                      sahte NVR sunucusu + testler
 ```
 
+
+
+## Xiongmai / XMEye (ONVIF'siz ucuz DVR/NVR) ve Neutron
+
+Piyasadaki isimsiz/ucuz birçok DVR-NVR-XVR **Xiongmai (XMEye / "Sofia")** tabanlıdır ve
+**ONVIF desteklemez**; bunlar TCP **34567** portundan kendi protokolleriyle (DVRIP) konuşur.
+Bu cihazlar artık desteklenir:
+
+- **Bağlanma:** DVRIP protokolü (açık kaynak MIT/CC0 spesifikasyonlarından temiz yeniden yazıldı).
+  Yalnızca okuma/yedek — hiçbir ayar değiştirilmez.
+- **Yedeklenen bilgiler:** cihaz bilgisi (model, seri no, firmware, kanal), ağ ayarları
+  (IP/maske/geçit/DNS/MAC/portlar), kanal/kamera listesi, diskler, kullanıcılar ve tüm
+  yapılandırma bölümlerinin ham JSON'u (config yedeği).
+- **Eklemek:** Taramada otomatik bulunmazsa **IP ile Ekle → "Xiongmai / XMEye"** ile IP'yi girin.
+
+**Neutron** cihazları Dahua OEM'idir (aynı CGI API'si); Dahua modülüyle yedeklenir. IP ile
+eklerken **Neutron** (veya Dahua) seçebilirsiniz. Aynı şekilde **Amcrest** = Dahua.
 
 ## Milesight / ONVIF cihazları
 

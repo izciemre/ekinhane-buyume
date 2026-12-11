@@ -45,6 +45,7 @@ class Cihaz:
         self.maske = maske   # alt ağ maskesi (keşiften)
         self.gecit = gecit   # varsayılan ağ geçidi (keşiften)
         self.xaddr = xaddr   # ONVIF device_service adresi (Milesight/ONVIF cihazlar)
+        self.dvrip_port = 34567  # Xiongmai/Sofia (DVRIP) portu
 
     @property
     def anahtar(self):
@@ -322,6 +323,13 @@ def marka_tespit(ip, port=80):
         from . import onvif
         if onvif.erisilebilir_mi(ip, port):
             return "Milesight"
+    except Exception:  # noqa: BLE001
+        pass
+    # Xiongmai / XMEye / Sofia (DVRIP, port 34567) — ONVIF'siz ucuz DVR/NVR
+    try:
+        from . import xm
+        if xm.erisilebilir_mi(ip):
+            return "Xiongmai"
     except Exception:  # noqa: BLE001
         pass
     return ""

@@ -147,10 +147,17 @@ def bir_cihazi_yedekle(cihaz, kadi, sifre, firma="", kamera_sifreleri=None, iler
     ham_klasor = os.path.join(klasor, "ham")
     try:
         os.makedirs(ham_klasor, exist_ok=True)
-        if cihaz.marka == "Dahua":
+        if cihaz.marka in ("Dahua", "Neutron", "Amcrest"):
+            # Neutron/Amcrest = Dahua OEM; aynı CGI API
             toplayici, ayristir = DahuaToplayici(cihaz.ip, cihaz.http_port, kadi, sifre), dahua_ayristir
         elif cihaz.marka == "Hikvision":
             toplayici, ayristir = HikToplayici(cihaz.ip, cihaz.http_port, kadi, sifre), hik_ayristir
+        elif cihaz.marka == "Xiongmai":
+            # Xiongmai / XMEye / Sofia — ONVIF'siz ucuz DVR/NVR (DVRIP, port 34567)
+            from . import xm
+            toplayici = xm.XMIstemci(cihaz.ip, getattr(cihaz, "dvrip_port", xm.DVRIP_PORT),
+                                     kadi, sifre)
+            ayristir = xm.xm_ayristir
         else:
             # Milesight ve diğer ONVIF uyumlu cihazlar
             from . import onvif
